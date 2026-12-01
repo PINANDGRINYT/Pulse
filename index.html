@@ -352,7 +352,7 @@
           </div>
 
           <!-- Feed Toggle (Global / Following) -->
-          <div id="feed-mode-toggle" class="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+          <div id="feed-mode-toggle" class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
             <button onclick="setFeedMode('global')" id="btn-feed-global" class="px-2.5 py-1 rounded text-[11px] font-bold bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white transition-all">Global</button>
             <button onclick="setFeedMode('following')" id="btn-feed-following" class="px-2.5 py-1 rounded text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-all">Following</button>
           </div>
@@ -368,6 +368,25 @@
           </div>
         </div>
       </header>
+
+      <!-- Explore Header (Visible on Explore Tab) -->
+      <section id="explore-header-section" class="hidden border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/40 p-4 space-y-3">
+        <div class="relative lg:hidden">
+          <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input type="text" oninput="handleSearch(this.value)" placeholder="Search pulses, tags, or people..." class="w-full pl-11 pr-4 py-2.5 text-sm rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-pulse-500 focus:outline-none transition-colors" />
+        </div>
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="filterByTag('All')" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-pulse-600 text-white shrink-0">All Topics</button>
+          <button onclick="filterByTag('#Tech')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-pulse-100 dark:hover:bg-pulse-900/50 text-slate-700 dark:text-slate-200 shrink-0 transition-colors">#Tech</button>
+          <button onclick="filterByTag('#Design')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-pulse-100 dark:hover:bg-pulse-900/50 text-slate-700 dark:text-slate-200 shrink-0 transition-colors">#Design</button>
+          <button onclick="filterByTag('#Gaming')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-pulse-100 dark:hover:bg-pulse-900/50 text-slate-700 dark:text-slate-200 shrink-0 transition-colors">#Gaming</button>
+          <button onclick="filterByTag('#Life')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-pulse-100 dark:hover:bg-pulse-900/50 text-slate-700 dark:text-slate-200 shrink-0 transition-colors">#Life</button>
+        </div>
+        <div id="active-filter-bar" class="hidden flex items-center justify-between px-3 py-2 rounded-xl bg-pulse-50 dark:bg-pulse-950/60 border border-pulse-200 dark:border-pulse-800/60 text-xs">
+          <span>Filtering by <strong id="active-filter-tag" class="text-pulse-600 dark:text-pulse-400">#Tech</strong></span>
+          <button type="button" onclick="clearTagFilter()" class="font-bold text-slate-500 hover:text-rose-500">Clear</button>
+        </div>
+      </section>
 
       <!-- Profile Banner (Visible on Profile Tab) -->
       <section id="profile-banner-section" class="hidden border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/60">
@@ -470,6 +489,94 @@
                 </button>
                 <button type="button" id="owner-bot-toggle-profile" onclick="toggleFriendlyBots()" aria-label="Toggle Friendly Bots" class="w-11 h-6 rounded-full bg-slate-300 dark:bg-slate-700 relative transition-colors focus:outline-none">
                   <span id="owner-bot-knob-profile" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Post Composer (Visible on Home & Own Profile) -->
+      <section id="composer-section" class="border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/40 p-4 sm:px-5">
+        <div class="flex gap-3.5">
+          <img id="composer-user-avatar" src="https://placehold.co/100x100/6366f1/ffffff?text=U" alt="Your Avatar" class="w-11 h-11 rounded-full object-cover shrink-0 bg-white ring-2 ring-pulse-500/20" />
+          <div class="flex-1 min-w-0">
+            <textarea id="post-input" rows="2" maxlength="280" oninput="updateCharCount()" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter') publishPost()" placeholder="What's pulsing right now?" class="w-full bg-transparent text-sm sm:text-base text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none resize-none leading-relaxed"></textarea>
+
+            <!-- Selected Mood Pill -->
+            <div id="selected-mood-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-pulse-50 dark:bg-pulse-950/60 text-pulse-600 dark:text-pulse-400 text-xs font-semibold mb-2">
+              <span id="selected-mood-text">✨ Inspired</span>
+              <button type="button" onclick="clearMood()" class="hover:text-rose-500 ml-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- Attached Photo Preview -->
+            <div id="composer-photo-preview" class="hidden relative mt-2 mb-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 max-h-64">
+              <img id="composer-photo-img" src="" alt="Attachment preview" class="w-full max-h-64 object-cover" />
+              <button type="button" onclick="removeAttachedPhoto()" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center shadow transition-colors">
+                <i class="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <!-- Poll Creator Drawer -->
+            <div id="poll-drawer" class="hidden mt-2 mb-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
+                <span><i class="fa-solid fa-square-poll-horizontal text-pulse-500 mr-1"></i> Create a Poll</span>
+                <button type="button" onclick="toggleDrawer('poll-drawer')" class="text-slate-400 hover:text-rose-500"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <input id="poll-opt-1" type="text" maxlength="60" placeholder="Option 1 (e.g., Yes!)" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-pulse-500 focus:outline-none" />
+              <input id="poll-opt-2" type="text" maxlength="60" placeholder="Option 2 (e.g., Not yet)" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-pulse-500 focus:outline-none" />
+            </div>
+
+            <!-- Photo Picker Drawer -->
+            <div id="sample-photo-drawer" class="hidden mt-2 mb-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-600 dark:text-slate-300">Attach an Image</span>
+                <input id="post-photo-file-input" type="file" accept="image/*" onchange="attachCustomPostPhoto(event)" class="hidden" />
+                <button type="button" onclick="document.getElementById('post-photo-file-input').click()" class="px-3 py-1 rounded-xl bg-pulse-600 hover:bg-pulse-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                  <i class="fa-solid fa-upload"></i>
+                  <span>Upload Photo</span>
+                </button>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="attachSamplePhoto('https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80')" class="h-16 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-pulse-500 transition-all">
+                  <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=400&q=60" alt="Tech" class="w-full h-full object-cover" />
+                </button>
+                <button type="button" onclick="attachSamplePhoto('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80')" class="h-16 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-pulse-500 transition-all">
+                  <img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=60" alt="Ocean" class="w-full h-full object-cover" />
+                </button>
+                <button type="button" onclick="attachSamplePhoto('https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=800&q=80')" class="h-16 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-pulse-500 transition-all">
+                  <img src="https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=400&q=60" alt="Gaming" class="w-full h-full object-cover" />
+                </button>
+              </div>
+            </div>
+
+            <!-- Mood Picker Drawer -->
+            <div id="mood-drawer" class="hidden mt-2 mb-3 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap gap-1.5">
+              <button type="button" onclick="selectMood('✨ Inspired')" class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 hover:bg-pulse-50 text-xs font-semibold border border-slate-200 dark:border-slate-700">✨ Inspired</button>
+              <button type="button" onclick="selectMood('🚀 Building')" class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 hover:bg-pulse-50 text-xs font-semibold border border-slate-200 dark:border-slate-700">🚀 Building</button>
+              <button type="button" onclick="selectMood('🎮 Gaming')" class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 hover:bg-pulse-50 text-xs font-semibold border border-slate-200 dark:border-slate-700">🎮 Gaming</button>
+              <button type="button" onclick="selectMood('☕ Chilling')" class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 hover:bg-pulse-50 text-xs font-semibold border border-slate-200 dark:border-slate-700">☕ Chilling</button>
+              <button type="button" onclick="selectMood('🔥 Hyped')" class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 hover:bg-pulse-50 text-xs font-semibold border border-slate-200 dark:border-slate-700">🔥 Hyped</button>
+            </div>
+
+            <!-- Composer Toolbar -->
+            <div class="flex items-center justify-between pt-2.5 mt-1 border-t border-slate-100 dark:border-slate-800/80">
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="toggleDrawer('sample-photo-drawer')" title="Add Photo" class="w-8 h-8 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 text-pulse-600 dark:text-pulse-400 flex items-center justify-center transition-colors">
+                  <i class="fa-regular fa-image text-sm"></i>
+                </button>
+                <button type="button" onclick="toggleDrawer('mood-drawer')" title="Add Mood" class="w-8 h-8 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 text-pulse-600 dark:text-pulse-400 flex items-center justify-center transition-colors">
+                  <i class="fa-regular fa-face-smile text-sm"></i>
+                </button>
+                <button type="button" onclick="toggleDrawer('poll-drawer')" title="Create Poll" class="w-8 h-8 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 text-pulse-600 dark:text-pulse-400 flex items-center justify-center transition-colors">
+                  <i class="fa-solid fa-square-poll-horizontal text-sm"></i>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <span id="char-counter" class="text-[11px] font-semibold text-slate-400">0/280</span>
+                <button type="button" onclick="publishPost()" class="px-4 py-1.5 rounded-full bg-pulse-600 hover:bg-pulse-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm shadow-pulse-600/25 transition-all">
+                  Pulse
                 </button>
               </div>
             </div>
@@ -804,62 +911,6 @@
       if (!uid) return false;
       return String(uid).startsWith('bot_') || FRIENDLY_BOTS.some((b) => b.accountId === uid);
     }
-    }
-
-    window.appState = {
-      currentAccount: loadCachedJson('pulse_account', null),
-      accounts: loadCachedJson('pulse_accounts', []),
-      posts: loadCachedJson('pulse_posts', []),
-      firebaseUser: null,
-      activeTab: 'home',
-      viewedUserId: null,
-      feedMode: 'global',
-      searchQuery: '',
-      selectedTag: 'All',
-      selectedMood: '',
-      attachedPhoto: '',
-      signupAvatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Pulse1'
-    };
-
-    function saveLocal() {
-      try {
-        if (window.appState.currentAccount) {
-          localStorage.setItem('pulse_account', JSON.stringify(window.appState.currentAccount));
-        } else {
-          localStorage.removeItem('pulse_account');
-        }
-        localStorage.setItem('pulse_accounts', JSON.stringify(window.appState.accounts || []));
-        localStorage.setItem('pulse_posts', JSON.stringify(window.appState.posts || []));
-      } catch (err) {
-        console.warn('Local storage quota warning:', err);
-      }
-    }
-
-    function isOwnerAccount(acc) {
-      if (!acc) return false;
-      const emailMatch = (acc.email || '').trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
-      const handleNorm = '@' + (acc.handle || '').trim().replace(/^@+/, '').toLowerCase();
-      const handleMatch = OWNER_HANDLES.includes(handleNorm);
-      return emailMatch || handleMatch || acc.role === 'owner';
-    }
-
-    function isPostByOwner(post) {
-      if (!post) return false;
-      const emailMatch = (post.authorEmail || '').trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
-      const handleNorm = '@' + (post.authorHandle || '').trim().replace(/^@+/, '').toLowerCase();
-      const handleMatch = OWNER_HANDLES.includes(handleNorm);
-      const acc = (window.appState.accounts || []).find((a) => a.accountId === post.uid);
-      return emailMatch || handleMatch || (acc && isOwnerAccount(acc));
-    }
-
-    function isCommentByOwner(comment) {
-      if (!comment) return false;
-      const emailMatch = (comment.email || '').trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
-      const handleNorm = '@' + (comment.handle || '').trim().replace(/^@+/, '').toLowerCase();
-      const handleMatch = OWNER_HANDLES.includes(handleNorm);
-      const acc = (window.appState.accounts || []).find((a) => a.accountId === comment.uid);
-      return emailMatch || handleMatch || (acc && isOwnerAccount(acc));
-    }
 
     function checkBanStatus(acc) {
       if (!acc || isOwnerAccount(acc)) return false;
@@ -1104,7 +1155,7 @@
       }
 
       const accountId = 'acc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-      const ownerFlag = isOwnerAccount({ email, handle });
+      const ownerFlag = isOwnerAccount({ email, handle, name });
 
       const newAccount = {
         accountId,
@@ -1461,14 +1512,12 @@
 
       const bot = FRIENDLY_BOTS[Math.floor(Math.random() * FRIENDLY_BOTS.length)];
 
-      // Add a friendly like from the bot
       const likes = Array.isArray(livePost.likes) ? [...livePost.likes] : [];
       if (!likes.includes(bot.accountId)) {
         likes.push(bot.accountId);
         livePost.likes = likes;
       }
 
-      // Add a friendly reply if this bot hasn't already replied
       const comments = Array.isArray(livePost.comments) ? [...livePost.comments] : [];
       const alreadyReplied = comments.some((c) => c.uid === bot.accountId);
       if (!alreadyReplied) {
@@ -1625,7 +1674,7 @@
 
         const banBtn = document.getElementById('profile-ban-btn');
         if (banBtn) {
-          const showBan = ownerStatus && !targetOwnerStatus;
+          const showBan = ownerStatus && !targetOwnerStatus && !isFriendlyBotId(targetUser.accountId);
           banBtn.classList.toggle('hidden', !showBan);
           if (showBan) {
             banBtn.onclick = () => openBanModal(targetUser.accountId, targetUser.handle);
@@ -2033,7 +2082,7 @@
       if (prevEl) prevEl.classList.add('hidden');
     };
 
-    // ==================== POSTS, LIKES, COMMENTS & BOOKMARKS ====================
+    // ==================== POSTS, POLLS, LIKES, COMMENTS & BOOKMARKS ====================
     window.publishPost = async function() {
       const acc = window.appState.currentAccount;
       if (!acc) return;
@@ -2115,6 +2164,41 @@
         setTimeout(() => {
           triggerFriendlyBotInteractionOnPost(newPostData);
         }, 2600);
+      }
+    };
+
+    window.submitVote = async function(postId, optionIndex) {
+      const acc = window.appState.currentAccount;
+      if (!acc) return showToast("Sign in to vote!");
+      const post = window.appState.posts.find((p) => p.id === postId);
+      if (!post || !post.poll || !Array.isArray(post.poll.options)) return;
+
+      const alreadyVotedThis = Array.isArray(post.poll.options[optionIndex]?.votes)
+        && post.poll.options[optionIndex].votes.includes(acc.accountId);
+
+      post.poll.options.forEach((opt) => {
+        if (!Array.isArray(opt.votes)) opt.votes = [];
+        opt.votes = opt.votes.filter((id) => id !== acc.accountId);
+      });
+
+      if (!alreadyVotedThis && post.poll.options[optionIndex]) {
+        post.poll.options[optionIndex].votes.push(acc.accountId);
+      }
+
+      saveLocal();
+      renderFeed();
+
+      if (firebaseReady && db && firestoreApi) {
+        try {
+          await firestoreApi.updateDoc(
+            firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId),
+            { poll: post.poll }
+          );
+        } catch (err) {
+          console.warn("Poll vote sync warning:", err);
+        }
+      } else if (pulseNet) {
+        pulseNet.get('posts').get(postId).put({ pollJson: JSON.stringify(post.poll) });
       }
     };
 
@@ -2654,6 +2738,7 @@
     let challengesUnsub = null;
     let activeGameUnsub = null;
     let pendingPromotion = null;
+    let botMoveTimeout = null;
 
     function initChessboard() {
       const board = document.getElementById('chessboard');
@@ -2912,11 +2997,24 @@
     `;
 
     function playFallbackBotMove() {
-      if (!chessGame || chessGame.game_over()) return;
-      const moves = chessGame.moves();
+      if (botMoveTimeout) {
+        clearTimeout(botMoveTimeout);
+        botMoveTimeout = null;
+      }
+      if (!chessGame || chessGame.game_over() || isMyTurn) return;
+      const moves = chessGame.moves({ verbose: true });
       if (moves.length === 0) return;
-      const randomMove = moves[Math.floor(Math.random() * moves.length)];
-      chessGame.move(randomMove);
+
+      // Prefer captures or checks on higher Elos in fallback mode
+      let chosen = moves[Math.floor(Math.random() * moves.length)].san;
+      if (botElo >= 800) {
+        const captures = moves.filter((m) => m.flags.includes('c') || m.flags.includes('p'));
+        if (captures.length > 0) {
+          chosen = captures[Math.floor(Math.random() * captures.length)].san;
+        }
+      }
+
+      chessGame.move(chosen);
       updateBoard();
       isMyTurn = true;
       document.getElementById('opponent-status').classList.add('hidden');
@@ -2928,6 +3026,10 @@
       botWorker = new Worker(chessWorkerUrl);
 
       botWorker.onmessage = function(e) {
+        if (botMoveTimeout) {
+          clearTimeout(botMoveTimeout);
+          botMoveTimeout = null;
+        }
         const bestMove = e.data;
         if (bestMove && chessGame && !chessGame.game_over()) {
           chessGame.move(bestMove);
@@ -2957,6 +3059,10 @@
       else depth = 0;
 
       if (botWorker) {
+        if (botMoveTimeout) clearTimeout(botMoveTimeout);
+        botMoveTimeout = setTimeout(() => {
+          playFallbackBotMove();
+        }, 4200);
         botWorker.postMessage({ fen: chessGame.fen(), depth: depth });
       } else {
         playFallbackBotMove();
@@ -2998,6 +3104,10 @@
     };
 
     window.leaveGame = function() {
+      if (botMoveTimeout) {
+        clearTimeout(botMoveTimeout);
+        botMoveTimeout = null;
+      }
       document.getElementById('chess-game-area').classList.add('hidden');
       document.getElementById('chess-lobby').classList.remove('hidden');
       chessGame = null;
