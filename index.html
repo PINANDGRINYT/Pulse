@@ -86,18 +86,20 @@
       scrollbar-width: none;
     }
     
-    .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; max-width: 400px; aspect-ratio: 1; margin: 0 auto; border: 4px solid #1e293b; background: #1e293b; gap: 0; }
+    .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; max-width: min(100%, 55vh); aspect-ratio: 1; margin: 0 auto; border: 4px solid #1e293b; background: #1e293b; gap: 0; border-radius: 0.5rem; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1); }
+    .dark .chess-board { border-color: #0f172a; background: #0f172a; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6); }
     .chess-square { display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; position: relative; width: 100%; height: 100%; aspect-ratio: 1; }
-    .sq-light { background-color: #f3f4f6; }
+    .sq-light { background-color: #f8fafc; }
     .dark .sq-light { background-color: #cbd5e1; }
-    .sq-dark { background-color: #94a3b8; }
-    .dark .sq-dark { background-color: #475569; }
-    .sq-selected::after { content: ''; position: absolute; inset: 0; background-color: rgba(234, 179, 8, 0.4); pointer-events: none; }
+    .sq-dark { background-color: #c7d2fe; }
+    .dark .sq-dark { background-color: #4f46e5; }
+    .sq-selected::after { content: ''; position: absolute; inset: 0; background-color: rgba(234, 179, 8, 0.5); pointer-events: none; }
     .sq-valid::before { content: ''; position: absolute; width: 25%; height: 25%; border-radius: 50%; background-color: rgba(0, 0, 0, 0.2); pointer-events: none; z-index: 10; }
-    .dark .sq-valid::before { background-color: rgba(255, 255, 0, 0.4); }
-    .chess-piece { font-family: 'Arial', sans-serif; line-height: 1; z-index: 5; font-size: clamp(1.8rem, 8vw, 3rem); pointer-events: none;}
-    .piece-w { color: #ffffff; -webkit-text-stroke: 1.5px #000; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
-    .piece-b { color: #000000; -webkit-text-stroke: 1px #fff; text-shadow: 0 2px 4px rgba(255,255,255,0.4); }
+    .dark .sq-valid::before { background-color: rgba(255, 255, 255, 0.35); }
+    .chess-piece { z-index: 5; font-size: calc(min(100vw - 2rem, 55vh) * 0.08); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); transition: transform 0.2s; }
+    .piece-w { color: #ffffff; }
+    .piece-b { color: #1e293b; }
+    .dark .piece-b { color: #0f172a; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 selection:bg-pulse-500 selection:text-white">
@@ -1702,7 +1704,7 @@
         sq.classList.remove('sq-selected', 'sq-valid');
       });
       
-      const pieceSymbols = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+      const pieceIcons = { k: 'fa-chess-king', q: 'fa-chess-queen', r: 'fa-chess-rook', b: 'fa-chess-bishop', n: 'fa-chess-knight', p: 'fa-chess-pawn' };
       
       for (let r = 0; r < 8; r++) {
         for (let f = 0; f < 8; f++) {
@@ -1711,10 +1713,9 @@
             const squareId = files[f] + ranks[r];
             const sqDiv = document.querySelector(`.chess-square[data-sq="${squareId}"]`);
             if (sqDiv) {
-               const pSpan = document.createElement('span');
-               pSpan.className = `chess-piece piece-${piece.color}`;
-               pSpan.textContent = pieceSymbols[piece.type];
-               sqDiv.appendChild(pSpan);
+               const pIcon = document.createElement('i');
+               pIcon.className = `fa-solid ${pieceIcons[piece.type]} chess-piece piece-${piece.color}`;
+               sqDiv.appendChild(pIcon);
             }
           }
         }
