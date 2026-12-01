@@ -516,7 +516,18 @@
             <span id="opponent-status" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse hidden">Thinking...</span>
           </div>
 
-          <div id="chessboard" class="chess-board rounded-lg overflow-hidden shadow-2xl"></div>
+          <div class="relative w-full max-w-[min(100%,55vh)] aspect-square mx-auto">
+            <div id="chessboard" class="chess-board h-full rounded-lg overflow-hidden shadow-2xl"></div>
+            <!-- Promotion Modal -->
+            <div id="promotion-modal" class="hidden absolute inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/70 backdrop-blur-sm flex items-center justify-center rounded-lg pointer-events-auto transition-opacity" onclick="cancelPromotion(event)">
+              <div class="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-3xl shadow-2xl flex gap-2 sm:gap-3 animate-post-in border border-slate-200 dark:border-slate-700" onclick="event.stopPropagation()">
+                <button onclick="submitPromotion('q')" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-3xl shadow-sm hover:scale-105 hover:bg-pulse-50 dark:hover:bg-pulse-900/60 transition-all"><i class="fa-solid fa-chess-queen text-slate-800 dark:text-slate-100 hover:text-pulse-600 transition-colors"></i></button>
+                <button onclick="submitPromotion('r')" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-3xl shadow-sm hover:scale-105 hover:bg-pulse-50 dark:hover:bg-pulse-900/60 transition-all"><i class="fa-solid fa-chess-rook text-slate-800 dark:text-slate-100 hover:text-pulse-600 transition-colors"></i></button>
+                <button onclick="submitPromotion('b')" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-3xl shadow-sm hover:scale-105 hover:bg-pulse-50 dark:hover:bg-pulse-900/60 transition-all"><i class="fa-solid fa-chess-bishop text-slate-800 dark:text-slate-100 hover:text-pulse-600 transition-colors"></i></button>
+                <button onclick="submitPromotion('n')" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-3xl shadow-sm hover:scale-105 hover:bg-pulse-50 dark:hover:bg-pulse-900/60 transition-all"><i class="fa-solid fa-chess-knight text-slate-800 dark:text-slate-100 hover:text-pulse-600 transition-colors"></i></button>
+              </div>
+            </div>
+          </div>
 
           <div class="w-full max-w-md flex justify-between items-center mt-3 px-2">
             <div class="flex items-center gap-2">
@@ -1667,6 +1678,7 @@
     let isMyTurn = true;
     let challengesUnsub = null;
     let activeGameUnsub = null;
+    let pendingPromotion = null;
     
     function initChessboard() {
       const board = document.getElementById('chessboard');
@@ -1735,25 +1747,20 @@
     }
     
     function handleSquareClick(sq) {
-      if (!chessGame || !isMyTurn) return;
+      if (!chessGame || !isMyTurn || pendingPromotion) return;
       
       if (selectedSquare) {
         const moves = chessGame.moves({ square: selectedSquare, verbose: true });
-        const move = moves.find(m => m.to === sq);
+        const possibleMoves = moves.filter(m => m.to === sq);
         
-        if (move) {
-          chessGame.move(move.san);
-          selectedSquare = null;
-          updateBoard();
-          isMyTurn = false;
-          
-          if (gameMode === 'bot') {
-            document.getElementById('opponent-status').textContent = 'Thinking...';
-            document.getElementById('opponent-status').classList.remove('hidden');
-            setTimeout(makeBotMove, 50); 
-          } else if (gameMode === 'online') {
-            syncOnlineMove(chessGame.fen());
+        if (possibleMoves.length > 0) {
+          if (possibleMoves[0].promotion) {
+            pendingPromotion = { from: selectedSquare, to: sq };
+            document.getElementById('promotion-modal').classList.remove('hidden');
+            return;
           }
+          
+          executeMove(possibleMoves[0].san);
         } else {
           const piece = chessGame.get(sq);
           if (piece && piece.color === playerColor) {
@@ -1771,61 +1778,189 @@
         }
       }
     }
+
+    function executeMove(moveSanOrObj) {
+      chessGame.move(moveSanOrObj);
+      selectedSquare = null;
+      updateBoard();
+      isMyTurn = false;
+      
+      if (gameMode === 'bot') {
+        document.getElementById('opponent-status').textContent = 'Thinking...';
+        document.getElementById('opponent-status').classList.remove('hidden');
+        setTimeout(makeBotMove, 50); 
+      } else if (gameMode === 'online') {
+        syncOnlineMove(chessGame.fen());
+      }
+    }
+
+    window.submitPromotion = function(pieceType) {
+      if (!pendingPromotion) return;
+      const move = {
+        from: pendingPromotion.from,
+        to: pendingPromotion.to,
+        promotion: pieceType
+      };
+      pendingPromotion = null;
+      document.getElementById('promotion-modal').classList.add('hidden');
+      executeMove(move);
+    };
+
+    window.cancelPromotion = function(e) {
+      pendingPromotion = null;
+      selectedSquare = null;
+      document.getElementById('promotion-modal').classList.add('hidden');
+      updateBoard();
+    };
     
-    function evaluateBoard(game) {
-      const pieceValues = { p: 10, n: 30, b: 30, r: 50, q: 90, k: 900 };
-      let score = 0;
-      const board = game.board();
-      for (let r=0; r<8; r++) {
-        for (let f=0; f<8; f++) {
-          const p = board[r][f];
-          if (p) {
-            let val = pieceValues[p.type];
-            if (r>2 && r<5 && f>2 && f<5) val += 1;
-            score += p.color === 'w' ? val : -val;
+    // Web Worker for Chess Bot (Prevents UI freezing on higher Elos)
+    let botWorker = null;
+    const chessWorkerCode = `
+      importScripts('https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js');
+      
+      let nodes = 0;
+
+      function evaluateBoard(game) {
+        if (game.in_checkmate()) return game.turn() === 'w' ? -9999 : 9999;
+        if (game.in_draw() || game.in_stalemate() || game.in_threefold_repetition()) return 0;
+
+        const pieceValues = { p: 10, n: 30, b: 30, r: 50, q: 90, k: 900 };
+        let score = 0;
+        const board = game.board();
+        for (let r=0; r<8; r++) {
+          for (let f=0; f<8; f++) {
+            const p = board[r][f];
+            if (p) {
+              let val = pieceValues[p.type];
+              if (r>2 && r<5 && f>2 && f<5) val += 1; // Slight bonus for center control
+              score += p.color === 'w' ? val : -val;
+            }
           }
         }
+        return score;
       }
-      return score;
-    }
+      
+      function orderMoves(moves) {
+          return moves.sort((a, b) => {
+              let scoreA = 0; let scoreB = 0;
+              if (a.flags.includes('c')) scoreA += 10; // Captures first
+              if (a.flags.includes('p')) scoreA += 20; // Promotions prioritized
+              if (b.flags.includes('c')) scoreB += 10;
+              if (b.flags.includes('p')) scoreB += 20;
+              return scoreB - scoreA;
+          });
+      }
+
+      function minimax(game, depth, alpha, beta, isMaximizing, startTime, timeLimit) {
+        nodes++;
+        // Check time every 1000 nodes to prevent freezing the worker
+        if (nodes % 1000 === 0 && Date.now() - startTime > timeLimit) {
+            return evaluateBoard(game);
+        }
+
+        if (depth === 0 || game.game_over()) {
+          return evaluateBoard(game);
+        }
+
+        const moves = orderMoves(game.moves({ verbose: true }));
+        if (isMaximizing) {
+          let maxEval = -Infinity;
+          for (let i = 0; i < moves.length; i++) {
+            game.move(moves[i].san);
+            const ev = minimax(game, depth - 1, alpha, beta, false, startTime, timeLimit);
+            game.undo();
+            maxEval = Math.max(maxEval, ev);
+            alpha = Math.max(alpha, ev);
+            if (beta <= alpha) break;
+          }
+          return maxEval;
+        } else {
+          let minEval = Infinity;
+          for (let i = 0; i < moves.length; i++) {
+            game.move(moves[i].san);
+            const ev = minimax(game, depth - 1, alpha, beta, true, startTime, timeLimit);
+            game.undo();
+            minEval = Math.min(minEval, ev);
+            beta = Math.min(beta, ev);
+            if (beta <= alpha) break;
+          }
+          return minEval;
+        }
+      }
+
+      self.onmessage = function(e) {
+        const { fen, depth } = e.data;
+        const game = new Chess(fen);
+        const moves = game.moves({ verbose: true });
+        if (moves.length === 0) {
+          self.postMessage(null);
+          return;
+        }
+        
+        let bestMove = moves[Math.floor(Math.random() * moves.length)].san;
+        if (depth > 0) {
+            let orderedMoves = orderMoves(moves);
+            let currentBestMove = bestMove;
+            const startTime = Date.now();
+            const timeLimit = 3000; // Max 3 seconds per move
+            nodes = 0;
+            
+            // Iterative Deepening: Calculates increasingly deeper to ensure we never freeze
+            for (let d = 1; d <= depth; d++) {
+                let bestVal = game.turn() === 'w' ? -Infinity : Infinity;
+                let tempBestMove = currentBestMove;
+                let bailout = false;
+                
+                for (let i = 0; i < orderedMoves.length; i++) {
+                    if (Date.now() - startTime > timeLimit) {
+                        bailout = true;
+                        break;
+                    }
+                    
+                    game.move(orderedMoves[i].san);
+                    const boardVal = minimax(game, d - 1, -Infinity, Infinity, game.turn() === 'w', startTime, timeLimit);
+                    game.undo();
+                    
+                    if (game.turn() === 'w') {
+                        if (boardVal > bestVal) { bestVal = boardVal; tempBestMove = orderedMoves[i].san; }
+                    } else {
+                        if (boardVal < bestVal) { bestVal = boardVal; tempBestMove = orderedMoves[i].san; }
+                    }
+                }
+                
+                // If we ran out of time, discard this depth layer's partial calculation
+                if (bailout) break; 
+                
+                currentBestMove = tempBestMove;
+                // Move the best found move to the front for the next iteration to vastly improve alpha-beta pruning speed
+                orderedMoves.sort((a, b) => a.san === currentBestMove ? -1 : (b.san === currentBestMove ? 1 : 0));
+            }
+            bestMove = currentBestMove;
+        }
+        self.postMessage(bestMove);
+      };
+    `;
     
-    function minimax(game, depth, alpha, beta, isMaximizing) {
-      if (depth === 0 || game.game_over()) {
-        return evaluateBoard(game);
-      }
-      const moves = game.moves();
-      if (isMaximizing) {
-        let maxEval = -Infinity;
-        for (let i = 0; i < moves.length; i++) {
-          game.move(moves[i]);
-          const ev = minimax(game, depth - 1, alpha, beta, false);
-          game.undo();
-          maxEval = Math.max(maxEval, ev);
-          alpha = Math.max(alpha, ev);
-          if (beta <= alpha) break;
+    try {
+      const chessWorkerBlob = new Blob([chessWorkerCode], { type: 'application/javascript' });
+      const chessWorkerUrl = URL.createObjectURL(chessWorkerBlob);
+      botWorker = new Worker(chessWorkerUrl);
+      
+      botWorker.onmessage = function(e) {
+        const bestMove = e.data;
+        if (bestMove && chessGame && !chessGame.game_over()) {
+          chessGame.move(bestMove);
+          updateBoard();
+          isMyTurn = true;
+          document.getElementById('opponent-status').classList.add('hidden');
         }
-        return maxEval;
-      } else {
-        let minEval = Infinity;
-        for (let i = 0; i < moves.length; i++) {
-          game.move(moves[i]);
-          const ev = minimax(game, depth - 1, alpha, beta, true);
-          game.undo();
-          minEval = Math.min(minEval, ev);
-          beta = Math.min(beta, ev);
-          if (beta <= alpha) break;
-        }
-        return minEval;
-      }
+      };
+    } catch (err) {
+      console.warn("Could not initialize Web Worker for Chess:", err);
     }
     
     function makeBotMove() {
       if (!chessGame || chessGame.game_over()) return;
-      
-      const moves = chessGame.moves();
-      if (moves.length === 0) return;
-      
-      let bestMove = moves[Math.floor(Math.random() * moves.length)];
       
       let depth = 1;
       if (botElo >= 2000) depth = 4;
@@ -1834,25 +1969,18 @@
       else if (botElo >= 800) depth = 1;
       else depth = 0; 
       
-      if (depth > 0) {
-        let bestVal = chessGame.turn() === 'w' ? -Infinity : Infinity;
-        for (let i = 0; i < moves.length; i++) {
-          chessGame.move(moves[i]);
-          const boardVal = minimax(chessGame, depth - 1, -Infinity, Infinity, chessGame.turn() === 'w');
-          chessGame.undo();
-          
-          if (chessGame.turn() === 'w') {
-            if (boardVal > bestVal) { bestVal = boardVal; bestMove = moves[i]; }
-          } else {
-            if (boardVal < bestVal) { bestVal = boardVal; bestMove = moves[i]; }
-          }
-        }
+      if (botWorker) {
+        botWorker.postMessage({ fen: chessGame.fen(), depth: depth });
+      } else {
+        // Fallback if worker fails
+        const moves = chessGame.moves();
+        if (moves.length === 0) return;
+        const randomMove = moves[Math.floor(Math.random() * moves.length)];
+        chessGame.move(randomMove);
+        updateBoard();
+        isMyTurn = true;
+        document.getElementById('opponent-status').classList.add('hidden');
       }
-      
-      chessGame.move(bestMove);
-      updateBoard();
-      isMyTurn = true;
-      document.getElementById('opponent-status').classList.add('hidden');
     }
     
     window.startBotGame = function() {
@@ -1893,6 +2021,8 @@
       document.getElementById('chess-game-area').classList.add('hidden');
       document.getElementById('chess-lobby').classList.remove('hidden');
       chessGame = null;
+      pendingPromotion = null;
+      if (document.getElementById('promotion-modal')) document.getElementById('promotion-modal').classList.add('hidden');
       if (gameMode === 'online' && onlineGameId) endOnlineGame('left');
       onlineGameId = null;
     }
