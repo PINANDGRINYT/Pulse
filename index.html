@@ -223,6 +223,22 @@
     </div>
   </div>
 
+  <!-- Ban Modal Overlay (For Admins) -->
+  <div id="ban-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 animate-post-in">
+       <h3 class="text-lg font-extrabold tracking-tight text-rose-600 dark:text-rose-500 mb-1"><i class="fa-solid fa-gavel mr-1.5"></i> Manage Account</h3>
+       <p class="text-sm text-slate-600 dark:text-slate-300 mb-5">Select a ban duration for <strong id="ban-target-handle" class="text-slate-900 dark:text-white"></strong>:</p>
+       <div class="space-y-2.5">
+          <button onclick="submitBan('1h')" class="w-full py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-sm font-semibold transition-colors">1 Hour</button>
+          <button onclick="submitBan('24h')" class="w-full py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-sm font-semibold transition-colors">24 Hours</button>
+          <button onclick="submitBan('7d')" class="w-full py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-sm font-semibold transition-colors">7 Days</button>
+          <button onclick="submitBan('permanent')" class="w-full py-2.5 bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-900/60 rounded-xl text-sm font-semibold transition-colors">Permanent Ban</button>
+          <button onclick="submitBan('lift')" id="lift-ban-btn" class="hidden w-full py-2.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900/60 rounded-xl text-sm font-semibold mt-2 transition-colors">Lift Active Ban</button>
+       </div>
+       <button onclick="closeBanModal()" class="w-full mt-4 py-2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 text-sm font-semibold transition-colors">Cancel</button>
+    </div>
+  </div>
+
   <!-- Main App Wrapper -->
   <div id="main-app-container" class="max-w-7xl mx-auto min-h-screen flex justify-center hidden">
 
@@ -669,13 +685,20 @@
       }
     }
 
-    // ==================== OWNER ROLE HELPERS ====================
+    // ==================== OWNER ROLE & BAN HELPERS ====================
     function isOwnerAccount(emailOrAccount) {
       if (!emailOrAccount) return false;
-      const email = typeof emailOrAccount === 'string'
-        ? emailOrAccount
-        : emailOrAccount.email;
-      return (email || '').trim().toLowerCase() === OWNER_EMAIL;
+      const email = (typeof emailOrAccount === 'string' ? emailOrAccount : (emailOrAccount.email || '')).trim().toLowerCase();
+      const handle = (typeof emailOrAccount === 'object' ? (emailOrAccount.handle || '') : '').trim().toLowerCase();
+      // Added @chrismc987 as a recognized owner along with the master owner email
+      return email === OWNER_EMAIL || handle === '@chrismc987';
+    }
+
+    function checkBanStatus(account) {
+      if (!account) return false;
+      if (account.bannedPermanent === true || account.bannedPermanent === 'true') return true;
+      if (account.bannedUntil && parseInt(account.bannedUntil) > Date.now()) return true;
+      return false;
     }
 
     function isPostByOwner(post) {
@@ -885,12 +908,6 @@
         return;
       }
 
-      const existingEmail = window.appState.accounts.find((a) => (a.email || '').toLowerCase() === email);
-      if (existingEmail) {
-        showAuthError('An account with that email already exists. Switch to Sign In!');
-        return;
-      }
-
       const accountId = 'acc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       const newAccount = {
         accountId,
@@ -944,20 +961,36 @@
       }
 
       const normalizedHandle = identifier.startsWith('@') ? identifier : '@' + identifier;
-      const matched = window.appState.accounts.find((a) =>
+      
+      // Find ALL accounts that match the email or username
+      const matchedAccounts = window.appState.accounts.filter((a) =>
         (a.email || '').toLowerCase() === identifier ||
         (a.handle || '').toLowerCase() === normalizedHandle
       );
 
-      if (!matched) {
+      if (matchedAccounts.length === 0) {
         showAuthError('No account found with that username or email. Create one first!');
         return;
       }
 
       const encoded = encodePassword(password);
-      if (matched.passwordHash !== encoded && matched.passwordHash !== password) {
+      
+      // Log into the specific account where the password matches
+      const matched = matchedAccounts.find((a) => a.passwordHash === encoded || a.passwordHash === password);
+
+      if (!matched) {
         showAuthError('Incorrect password. Please try again.');
         return;
+      }
+
+      if (checkBanStatus(matched)) {
+         let banEnd = 'permanently';
+         if (!matched.bannedPermanent && matched.bannedUntil) {
+             const dt = new Date(parseInt(matched.bannedUntil));
+             banEnd = `until ${dt.toLocaleDateString()} ${dt.toLocaleTimeString()}`;
+         }
+         showAuthError(`This account is banned ${banEnd}.`);
+         return;
       }
 
       if (isOwnerAccount(matched)) {
@@ -1036,25 +1069,88 @@
         return;
       }
 
+      const isCurrentUserOwner = window.appState.currentAccount ? isOwnerAccount(window.appState.currentAccount) : false;
+
       container.innerHTML = accounts.slice(0, 6).map((acc) => {
         const isAccOwner = isOwnerAccount(acc);
+        const isBanned = checkBanStatus(acc);
+        const banBtn = (isCurrentUserOwner && !isAccOwner) ? `<button onclick="openBanModal('${acc.accountId}', '${escapeHtml(acc.handle)}')" title="Manage Ban" class="text-slate-400 hover:text-rose-500 px-1.5 shrink-0 transition-colors"><i class="fa-solid fa-gavel text-sm"></i></button>` : '';
+
         return `
         <div class="flex items-center gap-2.5 p-1.5 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors">
-          <img src="${acc.avatarUrl}" alt="${escapeHtml(acc.name)}" class="w-9 h-9 rounded-full object-cover bg-white ring-1 ${isAccOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-700'} shrink-0" />
+          <img src="${acc.avatarUrl}" alt="${escapeHtml(acc.name)}" class="w-9 h-9 rounded-full object-cover bg-white ring-1 ${isAccOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-700'} shrink-0 ${isBanned ? 'opacity-50 grayscale' : ''}" />
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5">
-              <p class="text-xs font-bold truncate">${escapeHtml(acc.name)}</p>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <p class="text-xs font-bold truncate ${isBanned ? 'text-slate-400 line-through' : ''}">${escapeHtml(acc.name)}</p>
               ${isAccOwner ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0"><i class="fa-solid fa-crown text-[8px]"></i> Owner</span>` : ''}
+              ${isBanned ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0"><i class="fa-solid fa-ban text-[8px]"></i> Banned</span>` : ''}
             </div>
             <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(acc.handle)}</p>
           </div>
-          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          ${banBtn}
+          <span class="w-2 h-2 rounded-full ${isBanned ? 'bg-rose-500' : 'bg-emerald-500'} shrink-0"></span>
         </div>
       `;
       }).join('');
     }
 
     // ==================== NAVIGATION, SEARCH, FILTERS & PROFILE ====================
+    window.activeBanTargetId = null;
+
+    window.openBanModal = function(accountId, handle) {
+       window.activeBanTargetId = accountId;
+       document.getElementById('ban-target-handle').textContent = handle;
+       document.getElementById('ban-modal').classList.remove('hidden');
+       document.getElementById('ban-modal').classList.add('flex');
+       
+       const acc = window.appState.accounts.find(a => a.accountId === accountId);
+       const isCurrentlyBanned = acc && checkBanStatus(acc);
+       document.getElementById('lift-ban-btn').classList.toggle('hidden', !isCurrentlyBanned);
+    };
+
+    window.closeBanModal = function() {
+       window.activeBanTargetId = null;
+       document.getElementById('ban-modal').classList.add('hidden');
+       document.getElementById('ban-modal').classList.remove('flex');
+    };
+
+    window.submitBan = async function(duration) {
+       if (!window.activeBanTargetId) return;
+       const acc = window.appState.accounts.find(a => a.accountId === window.activeBanTargetId);
+       if (!acc) return;
+       
+       if (duration === 'lift') {
+           acc.bannedPermanent = false;
+           acc.bannedUntil = null;
+       } else if (duration === 'permanent') {
+           acc.bannedPermanent = true;
+           acc.bannedUntil = null;
+       } else {
+           const now = Date.now();
+           acc.bannedPermanent = false;
+           if (duration === '1h') acc.bannedUntil = now + (60 * 60 * 1000);
+           else if (duration === '24h') acc.bannedUntil = now + (24 * 60 * 60 * 1000);
+           else if (duration === '7d') acc.bannedUntil = now + (7 * 24 * 60 * 60 * 1000);
+       }
+       
+       saveLocal();
+       renderMembersList();
+       closeBanModal();
+       showToast(duration === 'lift' ? `Ban lifted for ${acc.handle}` : `${acc.handle} has been banned`);
+       
+       if (firebaseReady && db && firestoreApi && acc.docId) {
+         await firestoreApi.updateDoc(
+           firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
+           { bannedPermanent: acc.bannedPermanent || false, bannedUntil: acc.bannedUntil || null }
+         );
+       } else if (pulseNet) {
+         pulseNet.get('accounts').get(acc.accountId).put({
+             bannedPermanent: acc.bannedPermanent || false,
+             bannedUntil: acc.bannedUntil || null
+         });
+       }
+    };
+
     window.switchTab = function(tab) {
       window.appState.activeTab = tab;
 
@@ -1545,6 +1641,7 @@
 
                   <div class="flex items-center gap-2">
                     ${post.mood ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${post.mood}</span>` : ''}
+                    ${isCurrentUserOwner && !isAuthor ? `<button onclick="openBanModal('${post.uid}', '${escapeHtml(post.authorHandle)}')" title="Ban User" class="text-slate-400 hover:text-rose-500 text-xs p-1 transition-colors"><i class="fa-solid fa-gavel"></i></button>` : ''}
                     ${canDeletePost ? `<button onclick="deletePost('${post.id}')" title="${isCurrentUserOwner && !isAuthor ? 'Owner: Delete Post' : 'Delete Pulse'}" class="text-slate-400 hover:text-rose-500 text-xs p-1"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                   </div>
                 </div>
@@ -2263,12 +2360,14 @@
               name: data.name,
               handle: data.handle,
               email: data.email,
-              role: isOwnerAccount(data.email) ? 'owner' : (data.role || 'member'),
+              role: isOwnerAccount(data) ? 'owner' : (data.role || 'member'),
               passwordHash: data.passwordHash,
               bio: data.bio || 'New member on Pulse.',
               avatarUrl: data.avatarUrl,
               bookmarks: existingIdx !== -1 ? (window.appState.accounts[existingIdx].bookmarks || []) : [],
-              createdAt: data.createdAt || Date.now()
+              createdAt: data.createdAt || Date.now(),
+              bannedPermanent: data.bannedPermanent,
+              bannedUntil: data.bannedUntil
             };
             if (existingIdx === -1) {
               window.appState.accounts.push(cleanAcc);
@@ -2277,6 +2376,14 @@
             }
             saveLocal();
             renderMembersList();
+
+            // Kick current user out if they were just banned
+            if (window.appState.currentAccount && window.appState.currentAccount.accountId === cleanAcc.accountId) {
+               if (checkBanStatus(cleanAcc)) {
+                  triggerSignOut();
+                  showToast("Your account has been banned.");
+               }
+            }
           });
 
           pulseNet.get('posts').map().on((data, id) => {
@@ -2348,15 +2455,25 @@
 
             fs.onSnapshot(fs.collection(db, 'artifacts', appId, 'public', 'data', 'accounts'), (snap) => {
               const list = [];
+              let activeUserBanned = false;
               snap.forEach((docSnap) => {
                 const d = docSnap.data();
                 if (isOwnerAccount(d)) d.role = 'owner';
                 list.push({ docId: docSnap.id, ...d });
+
+                // Check if the current user was banned in the cloud
+                if (window.appState.currentAccount && window.appState.currentAccount.accountId === d.accountId) {
+                  if (checkBanStatus(d)) activeUserBanned = true;
+                }
               });
               if (list.length > 0) {
                 window.appState.accounts = list;
                 saveLocal();
                 renderMembersList();
+              }
+              if (activeUserBanned) {
+                 triggerSignOut();
+                 showToast("Your account has been banned.");
               }
             });
 
