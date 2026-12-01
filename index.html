@@ -339,6 +339,12 @@
             </div>
           </div>
 
+          <!-- Feed Toggle (Global / Following) -->
+          <div id="feed-mode-toggle" class="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+            <button onclick="setFeedMode('global')" id="btn-feed-global" class="px-2.5 py-1 rounded text-[11px] font-bold bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white transition-all">Global</button>
+            <button onclick="setFeedMode('following')" id="btn-feed-following" class="px-2.5 py-1 rounded text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-all">Following</button>
+          </div>
+
           <!-- Mobile Quick Actions -->
           <div class="flex sm:hidden items-center gap-2">
             <button onclick="toggleTheme()" aria-label="Toggle Theme" class="w-9 h-9 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200">
@@ -353,7 +359,12 @@
 
       <!-- Profile Banner (Visible on Profile Tab) -->
       <section id="profile-banner-section" class="hidden border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/60">
-        <div class="h-28 sm:h-36 bg-gradient-to-r from-pulse-600 via-violet-600 to-fuchsia-500 relative"></div>
+        <div id="profile-banner-bg" class="h-28 sm:h-36 bg-gradient-to-r from-pulse-600 via-violet-600 to-fuchsia-500 relative bg-cover bg-center group transition-all">
+          <input id="profile-banner-file-input" type="file" accept="image/*" onchange="handleBannerUpload(event)" class="hidden" />
+          <button type="button" onclick="document.getElementById('profile-banner-file-input').click()" title="Upload Cover Photo" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-900/40 hover:bg-slate-900/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-md border border-white/20">
+            <i class="fa-solid fa-camera text-xs"></i>
+          </button>
+        </div>
         <div class="px-4 sm:px-6 pb-5">
           <div class="flex flex-wrap items-end justify-between gap-3 -mt-12 sm:-mt-14 mb-3">
             <div class="relative">
@@ -473,14 +484,26 @@
               <button type="button" onclick="selectMood('✨ Update')" class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 text-xs font-medium hover:text-pulse-600">✨ Update</button>
             </div>
 
+            <!-- Poll Drawer -->
+            <div id="poll-drawer" class="hidden mb-3 p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
+              <input id="poll-opt-1" type="text" placeholder="Option 1 (e.g. Yes!)" maxlength="40" class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-pulse-500 focus:outline-none" />
+              <input id="poll-opt-2" type="text" placeholder="Option 2 (e.g. No way)" maxlength="40" class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-pulse-500 focus:outline-none" />
+              <div class="flex justify-end">
+                <button type="button" onclick="toggleDrawer('poll-drawer')" class="text-[11px] text-rose-500 font-semibold hover:underline px-1">Cancel Poll</button>
+              </div>
+            </div>
+
             <!-- Composer Bottom Bar -->
             <div class="flex items-center justify-between pt-2.5 border-t border-slate-200/70 dark:border-slate-800/70">
               <div class="flex items-center gap-1 text-pulse-600 dark:text-pulse-400">
-                <button type="button" onclick="toggleDrawer('sample-photo-drawer')" title="Attach Banner Image" class="w-9 h-9 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 flex items-center justify-center transition-colors">
+                <button type="button" onclick="toggleDrawer('sample-photo-drawer')" title="Attach Image" class="w-9 h-9 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 flex items-center justify-center transition-colors">
                   <i class="fa-regular fa-image text-base"></i>
                 </button>
                 <button type="button" onclick="toggleDrawer('mood-drawer')" title="Add Mood Tag" class="w-9 h-9 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 flex items-center justify-center transition-colors">
                   <i class="fa-regular fa-face-smile text-base"></i>
+                </button>
+                <button type="button" onclick="toggleDrawer('poll-drawer')" title="Create Poll" class="w-9 h-9 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 flex items-center justify-center transition-colors">
+                  <i class="fa-solid fa-chart-simple text-base"></i>
                 </button>
               </div>
 
@@ -664,6 +687,7 @@
       posts: loadCachedJson('pulse_posts', []),
       firebaseUser: null,
       activeTab: 'home',
+      feedMode: 'global',
       searchQuery: '',
       selectedTag: 'All',
       selectedMood: '',
@@ -878,6 +902,42 @@
       }
     };
 
+    window.handleBannerUpload = async function(event) {
+      const file = event.target.files && event.target.files[0];
+      const acc = window.appState.currentAccount;
+      if (!file || !acc) return;
+
+      try {
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+           const dataUrl = e.target.result;
+           acc.bannerUrl = dataUrl;
+
+           const idx = window.appState.accounts.findIndex((a) => a.accountId === acc.accountId);
+           if (idx !== -1) {
+             window.appState.accounts[idx].bannerUrl = dataUrl;
+           }
+
+           saveLocal();
+           updateAuthUI();
+
+           if (firebaseReady && db && firestoreApi && acc.docId) {
+             await firestoreApi.updateDoc(
+               firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
+               { bannerUrl: dataUrl }
+             );
+           } else if (pulseNet) {
+             pulseNet.get('accounts').get(acc.accountId).put({ bannerUrl: dataUrl });
+           }
+
+           showToast('Profile cover photo updated!');
+        };
+        reader.readAsDataURL(file);
+      } catch (err) {
+        showToast('Could not update cover photo.');
+      }
+    };
+
     function encodePassword(pw) {
       try {
         return btoa(unescape(encodeURIComponent(pw)));
@@ -918,7 +978,9 @@
         passwordHash: encodePassword(password),
         bio,
         avatarUrl: window.appState.signupAvatarUrl,
+        bannerUrl: '',
         bookmarks: [],
+        following: [],
         createdAt: Date.now()
       };
 
@@ -940,7 +1002,8 @@
       } else if (pulseNet) {
         pulseNet.get('accounts').get(accountId).put({
           ...newAccount,
-          bookmarksJson: JSON.stringify([])
+          bookmarksJson: JSON.stringify([]),
+          followingJson: JSON.stringify([])
         });
       }
 
@@ -1039,6 +1102,15 @@
       document.getElementById('sidebar-user-name').textContent = acc.name;
       document.getElementById('sidebar-user-handle').textContent = acc.handle;
       document.getElementById('composer-user-avatar').src = acc.avatarUrl;
+
+      const bannerBg = document.getElementById('profile-banner-bg');
+      if (acc.bannerUrl) {
+         bannerBg.style.backgroundImage = `url(${acc.bannerUrl})`;
+         bannerBg.classList.remove('from-pulse-600', 'via-violet-600', 'to-fuchsia-500');
+      } else {
+         bannerBg.style.backgroundImage = '';
+         bannerBg.classList.add('from-pulse-600', 'via-violet-600', 'to-fuchsia-500');
+      }
 
       document.getElementById('profile-banner-avatar').src = acc.avatarUrl;
       document.getElementById('profile-banner-name').textContent = acc.name;
@@ -1182,6 +1254,9 @@
       profileBanner.classList.toggle('hidden', tab !== 'profile');
       exploreHeader.classList.toggle('hidden', tab !== 'explore');
       
+      const feedToggle = document.getElementById('feed-mode-toggle');
+      if (feedToggle) feedToggle.classList.toggle('hidden', tab !== 'home');
+
       const hideFeed = tab === 'chess';
       composerSection.classList.toggle('hidden', tab === 'bookmarks' || tab === 'explore' || hideFeed);
       if (feedContainer) feedContainer.classList.toggle('hidden', hideFeed);
@@ -1304,7 +1379,7 @@
     };
 
     window.toggleDrawer = function(drawerId) {
-      const drawers = ['sample-photo-drawer', 'mood-drawer'];
+      const drawers = ['sample-photo-drawer', 'mood-drawer', 'poll-drawer'];
       drawers.forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -1347,8 +1422,16 @@
 
       const input = document.getElementById('post-input');
       const text = input.value.trim();
-      if (!text && !window.appState.attachedPhoto) {
-        showToast("Write a message or attach a photo first!");
+      
+      const opt1 = document.getElementById('poll-opt-1') ? document.getElementById('poll-opt-1').value.trim() : '';
+      const opt2 = document.getElementById('poll-opt-2') ? document.getElementById('poll-opt-2').value.trim() : '';
+      let pollData = null;
+      if (opt1 && opt2 && !document.getElementById('poll-drawer').classList.contains('hidden')) {
+         pollData = { options: [{text: opt1, votes: []}, {text: opt2, votes: []}] };
+      }
+
+      if (!text && !window.appState.attachedPhoto && !pollData) {
+        showToast("Write a message, attach a photo, or create a poll!");
         input.focus();
         return;
       }
@@ -1366,6 +1449,7 @@
         mood: window.appState.selectedMood,
         content: text,
         image: window.appState.attachedPhoto,
+        poll: pollData,
         likes: [],
         comments: []
       };
@@ -1374,6 +1458,9 @@
       saveLocal();
 
       input.value = '';
+      if (document.getElementById('poll-opt-1')) document.getElementById('poll-opt-1').value = '';
+      if (document.getElementById('poll-opt-2')) document.getElementById('poll-opt-2').value = '';
+      document.getElementById('poll-drawer').classList.add('hidden');
       updateCharCount();
       clearMood();
       removeAttachedPhoto();
@@ -1394,12 +1481,34 @@
       } else if (pulseNet) {
         pulseNet.get('posts').get(postId).put({
           ...newPostData,
+          pollJson: pollData ? JSON.stringify(pollData) : '',
           likesJson: JSON.stringify([]),
           commentsJson: JSON.stringify([])
         });
       }
 
       showToast("Pulse published!");
+    };
+
+    window.submitVote = async function(postId, optIdx) {
+       const acc = window.appState.currentAccount;
+       const post = window.appState.posts.find(p => p.id === postId);
+       if (!acc || !post || !post.poll) return showToast("Sign in to vote!");
+
+       post.poll.options.forEach(o => {
+          if (!o.votes) o.votes = [];
+          o.votes = o.votes.filter(v => v !== acc.accountId);
+       });
+       post.poll.options[optIdx].votes.push(acc.accountId);
+
+       saveLocal();
+       renderFeed();
+
+       if (firebaseReady && db && firestoreApi) {
+          firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { poll: post.poll });
+       } else if (pulseNet) {
+          pulseNet.get('posts').get(postId).put({ pollJson: JSON.stringify(post.poll) });
+       }
     };
 
     window.toggleLike = async function(postId) {
@@ -1548,6 +1657,48 @@
       renderFeed();
     };
 
+    window.setFeedMode = function(mode) {
+       window.appState.feedMode = mode;
+       const btnGlobal = document.getElementById('btn-feed-global');
+       const btnFollowing = document.getElementById('btn-feed-following');
+       
+       if (mode === 'global') {
+          btnGlobal.className = 'px-2.5 py-1 rounded text-[11px] font-bold bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white transition-all';
+          btnFollowing.className = 'px-2.5 py-1 rounded text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-all';
+       } else {
+          btnFollowing.className = 'px-2.5 py-1 rounded text-[11px] font-bold bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white transition-all';
+          btnGlobal.className = 'px-2.5 py-1 rounded text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-all';
+       }
+       renderFeed();
+    };
+
+    window.toggleFollow = async function(targetUid) {
+       const acc = window.appState.currentAccount;
+       if (!acc) return showToast("Sign in to follow!");
+       
+       if (!acc.following) acc.following = [];
+       const idx = acc.following.indexOf(targetUid);
+       
+       if (idx === -1) {
+          acc.following.push(targetUid);
+          showToast("Followed user!");
+       } else {
+          acc.following.splice(idx, 1);
+          showToast("Unfollowed user.");
+       }
+       
+       const accIdx = window.appState.accounts.findIndex(a => a.accountId === acc.accountId);
+       if (accIdx !== -1) window.appState.accounts[accIdx].following = acc.following;
+       saveLocal();
+       renderFeed();
+
+       if (firebaseReady && db && firestoreApi && acc.docId) {
+          firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId), { following: acc.following });
+       } else if (pulseNet) {
+          pulseNet.get('accounts').get(acc.accountId).put({ followingJson: JSON.stringify(acc.following) });
+       }
+    };
+
     function formatRelativeTime(createdAt) {
       if (!createdAt) return 'Just now';
       const diffSec = Math.floor((Date.now() - createdAt) / 1000);
@@ -1572,7 +1723,9 @@
 
       let filtered = [...(window.appState.posts || [])].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-      if (tab === 'profile' && acc) {
+      if (tab === 'home' && window.appState.feedMode === 'following' && acc) {
+         filtered = filtered.filter(p => (acc.following || []).includes(p.uid) || p.uid === acc.accountId);
+      } else if (tab === 'profile' && acc) {
         filtered = filtered.filter((p) => p.uid === acc.accountId);
       } else if (tab === 'bookmarks') {
         filtered = filtered.filter((p) => savedBookmarks.includes(p.id));
@@ -1605,6 +1758,9 @@
         } else if (tab === 'profile') {
           titleEl.textContent = 'You haven’t posted any pulses yet';
           descEl.textContent = 'Use the composer above to share your first update!';
+        } else if (tab === 'home' && window.appState.feedMode === 'following') {
+          titleEl.textContent = 'Your following feed is empty';
+          descEl.textContent = 'Discover and follow users in the Global feed to see their posts here.';
         } else {
           titleEl.textContent = 'No pulses in the feed yet';
           descEl.textContent = 'Be the first pioneer to publish a pulse and kick off the real-time conversation!';
@@ -1619,13 +1775,14 @@
         const isLiked = acc && likesArr.includes(acc.accountId);
         const isBookmarked = savedBookmarks.includes(post.id);
         const isAuthor = acc && post.uid === acc.accountId;
+        const isFollowing = acc && (acc.following || []).includes(post.uid);
         const isCurrentUserOwner = isOwnerAccount(acc);
         const canDeletePost = isAuthor || isCurrentUserOwner;
         const postFromOwner = isPostByOwner(post);
         const displayTime = formatRelativeTime(post.createdAt);
 
         return `
-          <article class="p-4 sm:px-5 hover:bg-slate-100/50 dark:hover:bg-slate-900/40 transition-colors animate-post-in">
+          <article class="p-4 sm:px-5 hover:bg-slate-100/50 dark:bg-slate-900/40 transition-colors animate-post-in">
             <div class="flex gap-3.5">
               <img src="${post.authorAvatar}" class="w-11 h-11 rounded-full object-cover shrink-0 ring-1 ${postFromOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-800'} bg-white" />
               <div class="flex-1 min-w-0">
@@ -1635,7 +1792,8 @@
                     <i class="fa-solid fa-circle-check text-pulse-500 text-xs"></i>
                     ${postFromOwner ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm"><i class="fa-solid fa-crown text-[9px]"></i> Owner</span>` : ''}
                     <span class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(post.authorHandle)}</span>
-                    <span class="text-slate-400 text-xs">·</span>
+                    ${!isAuthor && acc ? `<button onclick="toggleFollow('${post.uid}')" class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md transition-colors ${isFollowing ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-900/50' : 'bg-pulse-100 dark:bg-pulse-900/60 text-pulse-600 dark:text-pulse-400 hover:bg-pulse-200 dark:hover:bg-pulse-900'}">${isFollowing ? 'Following' : 'Follow'}</button>` : ''}
+                    <span class="text-slate-400 text-xs ml-1">·</span>
                     <span class="text-xs text-slate-500">${displayTime}</span>
                   </div>
 
@@ -1649,6 +1807,26 @@
                 <p class="mt-1.5 text-sm sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line break-words">
                   ${escapeHtml(post.content)}
                 </p>
+
+                ${post.poll && post.poll.options ? `
+                  <div class="mt-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
+                    ${post.poll.options.map((opt, i) => {
+                       const totalVotes = post.poll.options.reduce((sum, o) => sum + (o.votes || []).length, 0);
+                       const pct = totalVotes > 0 ? Math.round(((opt.votes || []).length / totalVotes) * 100) : 0;
+                       const myVote = acc && (opt.votes || []).includes(acc.accountId);
+                       return `
+                         <button onclick="submitVote('${post.id}', ${i})" class="relative w-full text-left overflow-hidden rounded-xl border ${myVote ? 'border-pulse-500 bg-pulse-50 dark:bg-pulse-900/30' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'} p-2.5 transition-all group hover:border-pulse-300">
+                           <div class="absolute inset-y-0 left-0 bg-pulse-100 dark:bg-pulse-900/40 z-0 transition-all duration-500" style="width: ${pct}%"></div>
+                           <div class="relative z-10 flex justify-between text-sm font-semibold ${myVote ? 'text-pulse-700 dark:text-pulse-300' : 'text-slate-700 dark:text-slate-200'}">
+                             <span>${escapeHtml(opt.text)}</span>
+                             <span>${pct}%</span>
+                           </div>
+                         </button>
+                       `;
+                    }).join('')}
+                    <div class="text-[11px] font-semibold text-slate-400 mt-1.5 pl-1">${post.poll.options.reduce((sum, o) => sum + (o.votes || []).length, 0)} total votes</div>
+                  </div>
+                ` : ''}
 
                 ${post.image ? `
                   <div class="mt-3 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-slate-100 dark:bg-slate-900">
@@ -1728,6 +1906,8 @@
     // ==================== THEME & TOAST ====================
     window.toggleTheme = function() {
       document.documentElement.classList.toggle('dark');
+      const isDark = document.documentElement.classList.contains('dark');
+      localStorage.setItem('pulse_theme', isDark ? 'dark' : 'light');
       syncThemeUI();
     };
 
@@ -2364,7 +2544,9 @@
               passwordHash: data.passwordHash,
               bio: data.bio || 'New member on Pulse.',
               avatarUrl: data.avatarUrl,
+              bannerUrl: data.bannerUrl || '',
               bookmarks: existingIdx !== -1 ? (window.appState.accounts[existingIdx].bookmarks || []) : [],
+              following: data.followingJson ? JSON.parse(data.followingJson) : (existingIdx !== -1 ? (window.appState.accounts[existingIdx].following || []) : []),
               createdAt: data.createdAt || Date.now(),
               bannedPermanent: data.bannedPermanent,
               bannedUntil: data.bannedUntil
@@ -2396,8 +2578,10 @@
             if (!data.content && !data.image) return;
             let likes = [];
             let comments = [];
+            let poll = null;
             try { likes = data.likesJson ? JSON.parse(data.likesJson) : []; } catch (e) {}
             try { comments = data.commentsJson ? JSON.parse(data.commentsJson) : []; } catch (e) {}
+            try { if(data.pollJson) poll = JSON.parse(data.pollJson); } catch (e) {}
 
             const cleanPost = {
               id: data.id || id,
@@ -2410,6 +2594,7 @@
               mood: data.mood || '',
               content: data.content || '',
               image: data.image || '',
+              poll,
               likes,
               comments
             };
@@ -2501,8 +2686,11 @@
     }
 
     // Init Theme & Restore Session on Load
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    const savedTheme = localStorage.getItem('pulse_theme');
+    if (savedTheme === 'dark' || (!savedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
     }
     syncThemeUI();
     initOnlineSync();
