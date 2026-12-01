@@ -373,7 +373,7 @@
       <section id="profile-banner-section" class="hidden border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/60">
         <div id="profile-banner-bg" class="h-28 sm:h-36 bg-gradient-to-r from-pulse-600 via-violet-600 to-fuchsia-500 relative bg-cover bg-center group transition-all">
           <input id="profile-banner-file-input" type="file" accept="image/*" onchange="handleBannerUpload(event)" class="hidden" />
-          <button type="button" onclick="document.getElementById('profile-banner-file-input').click()" title="Upload Cover Photo" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-900/40 hover:bg-slate-900/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-md border border-white/20">
+          <button id="profile-banner-cover-btn" type="button" onclick="document.getElementById('profile-banner-file-input').click()" title="Upload Cover Photo" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-900/40 hover:bg-slate-900/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-md border border-white/20">
             <i class="fa-solid fa-camera text-xs"></i>
           </button>
         </div>
@@ -382,12 +382,12 @@
             <div class="relative">
               <img id="profile-banner-avatar" src="https://placehold.co/120x120/6366f1/ffffff?text=U" alt="Profile Avatar" class="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover bg-white ring-4 ring-white dark:ring-slate-950 shadow-lg" />
               <input id="profile-avatar-file-input" type="file" accept="image/*" onchange="handleProfileAvatarUpload(event)" class="hidden" />
-              <button type="button" onclick="document.getElementById('profile-avatar-file-input').click()" title="Upload New Profile Picture" class="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-pulse-600 hover:bg-pulse-700 text-white shadow-md flex items-center justify-center border-2 border-white dark:border-slate-950 transition-transform hover:scale-105">
+              <button id="profile-avatar-camera-btn" type="button" onclick="document.getElementById('profile-avatar-file-input').click()" title="Upload New Profile Picture" class="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-pulse-600 hover:bg-pulse-700 text-white shadow-md flex items-center justify-center border-2 border-white dark:border-slate-950 transition-transform hover:scale-105">
                 <i class="fa-solid fa-camera text-xs"></i>
               </button>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div id="own-profile-actions" class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="document.getElementById('profile-avatar-file-input').click()" class="px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors">
                 <i class="fa-solid fa-image text-pulse-500"></i>
                 <span>Change Photo</span>
@@ -399,6 +399,17 @@
               <button type="button" onclick="triggerSignOut()" class="px-3.5 py-2 rounded-2xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition-colors">
                 <i class="fa-solid fa-right-from-bracket"></i>
                 <span>Sign Out</span>
+              </button>
+            </div>
+
+            <div id="other-profile-actions" class="hidden flex flex-wrap items-center gap-2">
+              <button id="profile-follow-btn" type="button" class="px-5 py-2.5 rounded-2xl bg-pulse-600 hover:bg-pulse-700 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md shadow-pulse-600/20 transition-all">
+                <i class="fa-solid fa-user-plus"></i>
+                <span>Follow</span>
+              </button>
+              <button id="profile-ban-btn" type="button" class="hidden px-3.5 py-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                <i class="fa-solid fa-gavel"></i>
+                <span>Ban</span>
               </button>
             </div>
           </div>
@@ -425,15 +436,20 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-4 mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+            <div class="flex flex-wrap items-center gap-4 mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
               <span><strong id="profile-post-count" class="text-slate-900 dark:text-white font-bold">0</strong> Pulses</span>
-              <div class="flex items-center gap-2 ml-2">
+              <span><strong id="profile-followers-count" class="text-slate-900 dark:text-white font-bold">0</strong> Followers</span>
+              <span><strong id="profile-following-count" class="text-slate-900 dark:text-white font-bold">0</strong> Following</span>
+              <div id="profile-own-status-box" class="flex items-center gap-2 ml-auto">
                 <span class="font-semibold text-slate-600 dark:text-slate-300">Status:</span>
                 <select id="profile-status-select" onchange="updateUserStatus(this.value)" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs rounded-lg px-2 py-1 focus:outline-none focus:border-pulse-500 font-semibold cursor-pointer">
                   <option value="online">🟢 Online</option>
                   <option value="away">🟡 Away</option>
                   <option value="dnd">🔴 Do Not Disturb</option>
                 </select>
+              </div>
+              <div id="profile-other-status-box" class="hidden flex items-center gap-1.5 ml-auto font-semibold text-slate-600 dark:text-slate-300">
+                <span id="profile-other-status-text">🟢 Online</span>
               </div>
             </div>
           </div>
@@ -691,6 +707,7 @@
   <script>
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'pulse-pinandgrinyt-live-v1';
     const OWNER_EMAIL = 'chhar33@icstudents.org';
+    const OWNER_HANDLES = ['@chrismc987'];
 
     window.activeEditPostId = null;
 
@@ -699,7 +716,6 @@
     let firestoreApi = null;
     let pulseNet = null;
 
-    // Safely load cached state from localStorage
     function loadCachedJson(key, fallback) {
       try {
         const raw = localStorage.getItem(key);
@@ -715,6 +731,7 @@
       posts: loadCachedJson('pulse_posts', []),
       firebaseUser: null,
       activeTab: 'home',
+      viewedUserId: null,
       feedMode: 'global',
       searchQuery: '',
       selectedTag: 'All',
@@ -730,81 +747,78 @@
         } else {
           localStorage.removeItem('pulse_account');
         }
-        localStorage.setItem('pulse_accounts', JSON.stringify(window.appState.accounts));
-        localStorage.setItem('pulse_posts', JSON.stringify(window.appState.posts));
-      } catch (e) {
-        console.warn("Local cache storage warning:", e);
+        localStorage.setItem('pulse_accounts', JSON.stringify(window.appState.accounts || []));
+        localStorage.setItem('pulse_posts', JSON.stringify(window.appState.posts || []));
+      } catch (err) {
+        console.warn('Local storage quota warning:', err);
       }
     }
 
-    // ==================== OWNER ROLE & BAN HELPERS ====================
-    function isOwnerAccount(emailOrAccount) {
-      if (!emailOrAccount) return false;
-      const email = (typeof emailOrAccount === 'string' ? emailOrAccount : (emailOrAccount.email || '')).trim().toLowerCase();
-      const handle = (typeof emailOrAccount === 'object' ? (emailOrAccount.handle || '') : '').trim().toLowerCase();
-      return email === OWNER_EMAIL || handle === '@chrismc987';
-    }
-
-    function checkBanStatus(account) {
-      if (!account) return false;
-      if (account.bannedPermanent === true || account.bannedPermanent === 'true') return true;
-      if (account.bannedUntil && parseInt(account.bannedUntil) > Date.now()) return true;
-      return false;
+    function isOwnerAccount(acc) {
+      if (!acc) return false;
+      const emailMatch = (acc.email || '').trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
+      const handleNorm = '@' + (acc.handle || '').trim().replace(/^@+/, '').toLowerCase();
+      const handleMatch = OWNER_HANDLES.includes(handleNorm);
+      return emailMatch || handleMatch || acc.role === 'owner';
     }
 
     function isPostByOwner(post) {
       if (!post) return false;
-      if (isOwnerAccount(post.authorEmail)) return true;
-      const authorAcc = (window.appState.accounts || []).find((a) => a.accountId === post.uid);
-      return isOwnerAccount(authorAcc);
+      const emailMatch = (post.authorEmail || '').trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
+      const handleNorm = '@' + (post.authorHandle || '').trim().replace(/^@+/, '').toLowerCase();
+      const handleMatch = OWNER_HANDLES.includes(handleNorm);
+      const acc = (window.appState.accounts || []).find((a) => a.accountId === post.uid);
+      return emailMatch || handleMatch || (acc && isOwnerAccount(acc));
     }
 
     function isCommentByOwner(comment) {
       if (!comment) return false;
-      if (isOwnerAccount(comment.email)) return true;
-      const authorAcc = (window.appState.accounts || []).find((a) => a.accountId === comment.uid);
-      return isOwnerAccount(authorAcc);
+      const emailMatch = (comment.email || '').trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
+      const handleNorm = '@' + (comment.handle || '').trim().replace(/^@+/, '').toLowerCase();
+      const handleMatch = OWNER_HANDLES.includes(handleNorm);
+      const acc = (window.appState.accounts || []).find((a) => a.accountId === comment.uid);
+      return emailMatch || handleMatch || (acc && isOwnerAccount(acc));
     }
 
-    // ==================== IMAGE RESIZE & SQUARE CROP ====================
-    function processAvatarFile(file) {
-      return new Promise((resolve, reject) => {
-        if (!file || !file.type.startsWith('image/')) {
-          reject(new Error('Please select a valid image file.'));
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            try {
-              const size = 160;
-              const canvas = document.createElement('canvas');
-              canvas.width = size;
-              canvas.height = size;
-              const ctx = canvas.getContext('2d');
-              const minSide = Math.min(img.width, img.height);
-              const sx = (img.width - minSide) / 2;
-              const sy = (img.height - minSide) / 2;
-              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-              resolve(canvas.toDataURL('image/jpeg', 0.82));
-            } catch (err) {
-              resolve(e.target.result);
-            }
-          };
-          img.onerror = () => reject(new Error('Could not load selected image.'));
-          img.src = e.target.result;
-        };
-        reader.onerror = () => reject(new Error('Failed to read image file.'));
-        reader.readAsDataURL(file);
-      });
+    function checkBanStatus(acc) {
+      if (!acc || isOwnerAccount(acc)) return false;
+      if (acc.bannedPermanent) return true;
+      if (acc.bannedUntil && Number(acc.bannedUntil) > Date.now()) {
+        return true;
+      }
+      return false;
     }
 
-    // ==================== AUTHENTICATION & ACCOUNTS ====================
-    function showAuthError(message) {
+    function formatBanMessage(acc) {
+      if (!acc) return 'This account is banned.';
+      if (acc.bannedPermanent) return 'This account has been permanently banned by an administrator.';
+      if (acc.bannedUntil && Number(acc.bannedUntil) > Date.now()) {
+        const remainingMs = Number(acc.bannedUntil) - Date.now();
+        const mins = Math.ceil(remainingMs / 60000);
+        if (mins < 60) return `This account is temporarily banned for ${mins} more minute(s).`;
+        const hrs = Math.ceil(mins / 60);
+        if (hrs < 48) return `This account is temporarily banned for ${hrs} more hour(s).`;
+        const days = Math.ceil(hrs / 24);
+        return `This account is temporarily banned for ${days} more day(s).`;
+      }
+      return 'This account is banned.';
+    }
+
+    function encodePassword(pw) {
+      return 'p_' + btoa(unescape(encodeURIComponent(String(pw))));
+    }
+
+    function verifyPassword(acc, rawPassword) {
+      if (!acc) return false;
+      const encoded = encodePassword(rawPassword);
+      return acc.passwordHash === encoded || acc.passwordHash === rawPassword || acc.password === rawPassword;
+    }
+
+    // ==================== AUTHENTICATION & ACCOUNT MANAGEMENT ====================
+    function showAuthError(msg) {
       const box = document.getElementById('auth-error-box');
-      const text = document.getElementById('auth-error-text');
-      if (text) text.textContent = message;
+      const txt = document.getElementById('auth-error-text');
+      if (txt) txt.textContent = msg;
       if (box) box.classList.remove('hidden');
     }
 
@@ -819,36 +833,32 @@
       const signinForm = document.getElementById('signin-form');
       const tabSignup = document.getElementById('tab-signup-btn');
       const tabSignin = document.getElementById('tab-signin-btn');
-      const title = document.getElementById('auth-modal-title');
-      const subtitle = document.getElementById('auth-modal-subtitle');
+      const titleEl = document.getElementById('auth-modal-title');
+      const subtitleEl = document.getElementById('auth-modal-subtitle');
 
-      const activeClasses = ['bg-white', 'dark:bg-slate-900', 'text-pulse-600', 'dark:text-pulse-400', 'shadow-sm', 'font-bold'];
-      const inactiveClasses = ['text-slate-500', 'dark:text-slate-400', 'font-semibold'];
+      const activeTabClasses = 'py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-pulse-600 dark:text-pulse-400 shadow-sm transition-all';
+      const inactiveTabClasses = 'py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all';
 
       if (mode === 'signin') {
-        signupForm.classList.add('hidden');
-        signinForm.classList.remove('hidden');
-        tabSignin.classList.add(...activeClasses);
-        tabSignin.classList.remove(...inactiveClasses);
-        tabSignup.classList.remove(...activeClasses);
-        tabSignup.classList.add(...inactiveClasses);
-        title.textContent = 'Welcome back to Pulse';
-        subtitle.textContent = 'Sign in with your username or email to continue';
+        if (signupForm) signupForm.classList.add('hidden');
+        if (signinForm) signinForm.classList.remove('hidden');
+        if (tabSignin) tabSignin.className = activeTabClasses;
+        if (tabSignup) tabSignup.className = inactiveTabClasses;
+        if (titleEl) titleEl.textContent = 'Welcome back to Pulse';
+        if (subtitleEl) subtitleEl.textContent = 'Sign in with your username or email';
       } else {
-        signinForm.classList.add('hidden');
-        signupForm.classList.remove('hidden');
-        tabSignup.classList.add(...activeClasses);
-        tabSignup.classList.remove(...inactiveClasses);
-        tabSignin.classList.remove(...activeClasses);
-        tabSignin.classList.add(...inactiveClasses);
-        title.textContent = 'Create your Pulse account';
-        subtitle.textContent = 'Sign up to post, reply, and connect in real time';
+        if (signinForm) signinForm.classList.add('hidden');
+        if (signupForm) signupForm.classList.remove('hidden');
+        if (tabSignup) tabSignup.className = activeTabClasses;
+        if (tabSignin) tabSignin.className = inactiveTabClasses;
+        if (titleEl) titleEl.textContent = 'Create your Pulse account';
+        if (subtitleEl) subtitleEl.textContent = 'Sign up to post, reply, and connect in real time';
       }
     };
 
     window.sanitizeHandleInput = function(input) {
       if (!input) return;
-      input.value = input.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
+      input.value = input.value.replace(/[^a-zA-Z0-9_]/g, '');
     };
 
     window.togglePasswordVisibility = function(inputId, btn) {
@@ -864,49 +874,65 @@
     };
 
     window.randomizeAvatarSeed = function() {
-      const seed = 'Pulse' + Math.floor(Math.random() * 100000);
+      const seed = 'Pulse_' + Math.random().toString(36).substring(2, 9);
       const url = `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
       window.appState.signupAvatarUrl = url;
       const preview = document.getElementById('signup-avatar-preview');
       const status = document.getElementById('signup-avatar-status');
       if (preview) preview.src = url;
-      if (status) status.textContent = 'Generated avatar selected';
+      if (status) status.textContent = 'Generated new avatar';
     };
 
-    window.handleSignupAvatarUpload = async function(event) {
+    function resizeImageFile(file, maxDim, quality, callback) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    window.handleSignupAvatarUpload = function(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
-      try {
-        const dataUrl = await processAvatarFile(file);
+      resizeImageFile(file, 256, 0.82, (dataUrl) => {
         window.appState.signupAvatarUrl = dataUrl;
         const preview = document.getElementById('signup-avatar-preview');
         const status = document.getElementById('signup-avatar-status');
         if (preview) preview.src = dataUrl;
         if (status) status.textContent = 'Custom photo ready';
-      } catch (err) {
-        showAuthError(err.message || 'Could not process profile picture.');
-      }
+      });
     };
 
-    window.handleProfileAvatarUpload = async function(event) {
+    window.handleProfileAvatarUpload = function(event) {
       const file = event.target.files && event.target.files[0];
       const acc = window.appState.currentAccount;
       if (!file || !acc) return;
 
-      try {
-        const dataUrl = await processAvatarFile(file);
+      resizeImageFile(file, 256, 0.82, async (dataUrl) => {
         acc.avatarUrl = dataUrl;
-
         const idx = window.appState.accounts.findIndex((a) => a.accountId === acc.accountId);
-        if (idx !== -1) {
-          window.appState.accounts[idx].avatarUrl = dataUrl;
-        }
-
-        window.appState.posts.forEach((p) => {
-          if (p.uid === acc.accountId) {
-            p.authorAvatar = dataUrl;
-          }
-        });
+        if (idx !== -1) window.appState.accounts[idx].avatarUrl = dataUrl;
 
         saveLocal();
         updateAuthUI();
@@ -914,114 +940,110 @@
         renderFeed();
 
         if (firebaseReady && db && firestoreApi && acc.docId) {
-          await firestoreApi.updateDoc(
-            firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
-            { avatarUrl: dataUrl }
-          );
+          try {
+            await firestoreApi.updateDoc(
+              firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
+              { avatarUrl: dataUrl }
+            );
+          } catch (err) {
+            console.warn('Avatar sync warning:', err);
+          }
         } else if (pulseNet) {
           pulseNet.get('accounts').get(acc.accountId).put({ avatarUrl: dataUrl });
         }
-
         showToast('Profile picture updated!');
-      } catch (err) {
-        console.error('Avatar upload error:', err);
-        showToast('Could not update profile picture.');
-      }
+      });
     };
 
-    window.handleBannerUpload = async function(event) {
+    window.handleBannerUpload = function(event) {
       const file = event.target.files && event.target.files[0];
       const acc = window.appState.currentAccount;
       if (!file || !acc) return;
 
-      try {
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-           const dataUrl = e.target.result;
-           acc.bannerUrl = dataUrl;
+      resizeImageFile(file, 960, 0.8, async (dataUrl) => {
+        acc.bannerUrl = dataUrl;
+        const idx = window.appState.accounts.findIndex((a) => a.accountId === acc.accountId);
+        if (idx !== -1) window.appState.accounts[idx].bannerUrl = dataUrl;
 
-           const idx = window.appState.accounts.findIndex((a) => a.accountId === acc.accountId);
-           if (idx !== -1) {
-             window.appState.accounts[idx].bannerUrl = dataUrl;
-           }
+        saveLocal();
+        updateAuthUI();
 
-           saveLocal();
-           updateAuthUI();
-
-           if (firebaseReady && db && firestoreApi && acc.docId) {
-             await firestoreApi.updateDoc(
-               firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
-               { bannerUrl: dataUrl }
-             );
-           } else if (pulseNet) {
-             pulseNet.get('accounts').get(acc.accountId).put({ bannerUrl: dataUrl });
-           }
-
-           showToast('Profile cover photo updated!');
-        };
-        reader.readAsDataURL(file);
-      } catch (err) {
-        showToast('Could not update cover photo.');
-      }
+        if (firebaseReady && db && firestoreApi && acc.docId) {
+          try {
+            await firestoreApi.updateDoc(
+              firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
+              { bannerUrl: dataUrl }
+            );
+          } catch (err) {
+            console.warn('Banner sync warning:', err);
+          }
+        } else if (pulseNet) {
+          pulseNet.get('accounts').get(acc.accountId).put({ bannerUrl: dataUrl });
+        }
+        showToast('Cover banner updated!');
+      });
     };
-
-    function encodePassword(pw) {
-      try {
-        return btoa(unescape(encodeURIComponent(pw)));
-      } catch (e) {
-        return pw;
-      }
-    }
 
     window.handleCreateAccount = async function(event) {
       event.preventDefault();
       hideAuthError();
 
-      const name = document.getElementById('signup-name').value.trim().replace(/\s+/g, ' ');
-      const rawHandle = document.getElementById('signup-handle').value.trim().toLowerCase().replace(/^@+/, '');
-      const email = document.getElementById('signup-email').value.trim().toLowerCase();
-      const password = document.getElementById('signup-password').value;
-      const bio = document.getElementById('signup-bio').value.trim() || 'New member on Pulse.';
+      const name = (document.getElementById('signup-name')?.value || '').trim();
+      const rawHandle = (document.getElementById('signup-handle')?.value || '').trim().replace(/^@+/, '');
+      const email = (document.getElementById('signup-email')?.value || '').trim().toLowerCase();
+      const password = document.getElementById('signup-password')?.value || '';
+      const bio = (document.getElementById('signup-bio')?.value || '').trim() || 'New member on Pulse.';
 
-      if (!name || !rawHandle || !email || password.length < 4) {
-        showAuthError('Please fill out all required fields (password min 4 characters).');
+      if (!name || !rawHandle || !email || !password) {
+        showAuthError('Please fill out all required fields.');
         return;
       }
-
-      const existingName = window.appState.accounts.find(
-        (a) => (a.name || '').trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase()
-      );
-      if (existingName) {
-        showAuthError(`The display name "${name}" is already taken. Please choose a unique display name!`);
+      if (password.length < 4) {
+        showAuthError('Password must be at least 4 characters long.');
         return;
       }
 
       const handle = '@' + rawHandle;
-      const existingHandle = window.appState.accounts.find((a) => (a.handle || '').toLowerCase() === handle);
-      if (existingHandle) {
-        showAuthError(`The username ${handle} is already taken. Try another one!`);
+      const existingAccounts = window.appState.accounts || [];
+
+      const duplicateName = existingAccounts.some(
+        (a) => (a.name || '').trim().toLowerCase() === name.toLowerCase()
+      );
+      if (duplicateName) {
+        showAuthError(`The display name "${name}" is already taken. Each person must have a unique display name.`);
         return;
       }
 
-      const isOwner = email === OWNER_EMAIL || rawHandle === 'chrismc987';
+      const duplicateHandle = existingAccounts.some(
+        (a) => (a.handle || '').trim().toLowerCase() === handle.toLowerCase()
+      );
+      if (duplicateHandle) {
+        showAuthError(`The username ${handle} is already taken. Please choose another.`);
+        return;
+      }
+
       const accountId = 'acc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const ownerFlag = isOwnerAccount({ email, handle });
+
       const newAccount = {
         accountId,
         name,
         handle,
         email,
-        role: isOwner ? 'owner' : 'member',
+        role: ownerFlag ? 'owner' : 'member',
         status: 'online',
         passwordHash: encodePassword(password),
         bio,
-        avatarUrl: window.appState.signupAvatarUrl,
+        avatarUrl: window.appState.signupAvatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${rawHandle}`,
         bannerUrl: '',
         bookmarks: [],
         following: [],
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        bannedPermanent: false,
+        bannedUntil: null
       };
 
-      window.appState.accounts.unshift(newAccount);
+      window.appState.accounts.push(newAccount);
       window.appState.currentAccount = newAccount;
       saveLocal();
 
@@ -1034,63 +1056,54 @@
           newAccount.docId = docRef.id;
           saveLocal();
         } catch (err) {
-          console.warn('Firestore account save warning:', err);
+          console.warn('Account cloud sync warning:', err);
         }
       } else if (pulseNet) {
         pulseNet.get('accounts').get(accountId).put({
           ...newAccount,
-          bookmarksJson: JSON.stringify([]),
           followingJson: JSON.stringify([])
         });
       }
 
       enterMainApp();
-      showToast(isOwner ? `Welcome, Owner ${name}!` : `Welcome to Pulse, ${name}!`);
+      showToast(`Welcome to Pulse, ${newAccount.name}!`);
     };
 
     window.handleSignIn = function(event) {
       event.preventDefault();
       hideAuthError();
 
-      const identifier = document.getElementById('signin-identifier').value.trim().toLowerCase();
-      const password = document.getElementById('signin-password').value;
+      const rawId = (document.getElementById('signin-identifier')?.value || '').trim();
+      const password = document.getElementById('signin-password')?.value || '';
 
-      if (!identifier || !password) {
-        showAuthError('Enter your username or email and password.');
+      if (!rawId || !password) {
+        showAuthError('Please enter your username or email and password.');
         return;
       }
 
-      const normalizedHandle = identifier.startsWith('@') ? identifier : '@' + identifier;
-      
-      // Find ALL accounts that match the email or username
-      const matchedAccounts = window.appState.accounts.filter((a) =>
-        (a.email || '').toLowerCase() === identifier ||
-        (a.handle || '').toLowerCase() === normalizedHandle
-      );
+      const lowerId = rawId.toLowerCase();
+      const handleCandidate = lowerId.startsWith('@') ? lowerId : '@' + lowerId;
 
-      if (matchedAccounts.length === 0) {
-        showAuthError('No account found with that username or email. Create one first!');
+      const candidates = (window.appState.accounts || []).filter((a) => {
+        const aEmail = (a.email || '').trim().toLowerCase();
+        const aHandle = (a.handle || '').trim().toLowerCase();
+        return aEmail === lowerId || aHandle === handleCandidate;
+      });
+
+      if (candidates.length === 0) {
+        showAuthError('No account found with that username or email.');
         return;
       }
 
-      const encoded = encodePassword(password);
-      
-      // Log into the specific account where the password matches
-      const matched = matchedAccounts.find((a) => a.passwordHash === encoded || a.passwordHash === password);
-
+      const matched = candidates.find((a) => verifyPassword(a, password));
       if (!matched) {
         showAuthError('Incorrect password. Please try again.');
         return;
       }
 
       if (checkBanStatus(matched)) {
-         let banEnd = 'permanently';
-         if (!matched.bannedPermanent && matched.bannedUntil) {
-             const dt = new Date(parseInt(matched.bannedUntil));
-             banEnd = `until ${dt.toLocaleDateString()} ${dt.toLocaleTimeString()}`;
-         }
-         showAuthError(`This account is banned ${banEnd}.`);
-         return;
+        showAuthError(formatBanMessage(matched));
+        return;
       }
 
       if (isOwnerAccount(matched)) {
@@ -1100,35 +1113,101 @@
       window.appState.currentAccount = matched;
       saveLocal();
       enterMainApp();
-      showToast(isOwnerAccount(matched) ? `Signed in as Owner (${matched.name})` : `Welcome back, ${matched.name}!`);
-    };
-
-    window.triggerSignOut = function() {
-      window.appState.currentAccount = null;
-      saveLocal();
-      document.getElementById('main-app-container').classList.add('hidden');
-      document.getElementById('auth-modal').classList.remove('hidden');
-      const signinForm = document.getElementById('signin-form');
-      if (signinForm) signinForm.reset();
-      switchAuthMode('signin');
-      showToast('Signed out');
+      showToast(`Signed in as ${matched.name}`);
     };
 
     function enterMainApp() {
       const acc = window.appState.currentAccount;
       if (!acc) return;
 
+      if (checkBanStatus(acc)) {
+        triggerSignOut();
+        showAuthError(formatBanMessage(acc));
+        return;
+      }
+
       if (isOwnerAccount(acc)) {
         acc.role = 'owner';
       }
 
-      document.getElementById('auth-modal').classList.add('hidden');
-      document.getElementById('main-app-container').classList.remove('hidden');
+      const authModal = document.getElementById('auth-modal');
+      const mainApp = document.getElementById('main-app-container');
+      if (authModal) authModal.classList.add('hidden');
+      if (mainApp) mainApp.classList.remove('hidden');
+
       updateAuthUI();
       updateBookmarkPill();
       renderMembersList();
-      switchTab('home');
+      switchTab(window.appState.activeTab || 'home');
     }
+
+    window.triggerSignOut = function() {
+      window.appState.currentAccount = null;
+      window.appState.viewedUserId = null;
+      localStorage.removeItem('pulse_account');
+
+      const authModal = document.getElementById('auth-modal');
+      const mainApp = document.getElementById('main-app-container');
+      if (mainApp) mainApp.classList.add('hidden');
+      if (authModal) authModal.classList.remove('hidden');
+
+      switchAuthMode('signin');
+    };
+
+    // ==================== PROFILE & MEMBER UI ====================
+    function getProfileUser(uid) {
+      if (!uid) return window.appState.currentAccount;
+      if (window.appState.currentAccount && window.appState.currentAccount.accountId === uid) {
+        return window.appState.currentAccount;
+      }
+      const acc = (window.appState.accounts || []).find((a) => a.accountId === uid);
+      if (acc) return acc;
+
+      const post = (window.appState.posts || []).find((p) => p.uid === uid);
+      if (post) {
+        return {
+          accountId: post.uid,
+          name: post.authorName || 'Member',
+          handle: post.authorHandle || '@member',
+          email: post.authorEmail || '',
+          avatarUrl: post.authorAvatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=Pulse',
+          bannerUrl: '',
+          bio: 'Member on Pulse.',
+          status: 'online',
+          following: []
+        };
+      }
+
+      for (const p of (window.appState.posts || [])) {
+        const c = (p.comments || []).find((cm) => cm.uid === uid);
+        if (c) {
+          return {
+            accountId: c.uid,
+            name: c.author || 'Member',
+            handle: c.handle || '@member',
+            email: c.email || '',
+            avatarUrl: c.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=Pulse',
+            bannerUrl: '',
+            bio: 'Member on Pulse.',
+            status: 'online',
+            following: []
+          };
+        }
+      }
+      return null;
+    }
+
+    window.viewUserProfile = function(uid) {
+      if (!uid) return;
+      const acc = window.appState.currentAccount;
+      if (acc && uid === acc.accountId) {
+        switchTab('profile');
+        return;
+      }
+      window.appState.viewedUserId = uid;
+      switchTab('profile', true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
 
     function updateAuthUI() {
       const acc = window.appState.currentAccount;
@@ -1145,14 +1224,65 @@
       if (sidebarHandle) sidebarHandle.textContent = acc.handle;
       if (composerAvatar) composerAvatar.src = acc.avatarUrl;
 
+      const isOtherProfile = Boolean(window.appState.viewedUserId && window.appState.viewedUserId !== acc.accountId);
+      const targetUser = isOtherProfile ? (getProfileUser(window.appState.viewedUserId) || acc) : acc;
+      const targetOwnerStatus = isOwnerAccount(targetUser);
+
       const bannerBg = document.getElementById('profile-banner-bg');
       if (bannerBg) {
-        if (acc.bannerUrl) {
-           bannerBg.style.backgroundImage = `url(${acc.bannerUrl})`;
-           bannerBg.classList.remove('from-pulse-600', 'via-violet-600', 'to-fuchsia-500');
+        if (targetUser.bannerUrl) {
+          bannerBg.style.backgroundImage = `url(${targetUser.bannerUrl})`;
+          bannerBg.classList.remove('from-pulse-600', 'via-violet-600', 'to-fuchsia-500');
         } else {
-           bannerBg.style.backgroundImage = '';
-           bannerBg.classList.add('from-pulse-600', 'via-violet-600', 'to-fuchsia-500');
+          bannerBg.style.backgroundImage = '';
+          bannerBg.classList.add('from-pulse-600', 'via-violet-600', 'to-fuchsia-500');
+        }
+      }
+
+      const coverBtn = document.getElementById('profile-banner-cover-btn');
+      const avatarCamBtn = document.getElementById('profile-avatar-camera-btn');
+      const ownActions = document.getElementById('own-profile-actions');
+      const otherActions = document.getElementById('other-profile-actions');
+      const ownStatusBox = document.getElementById('profile-own-status-box');
+      const otherStatusBox = document.getElementById('profile-other-status-box');
+
+      if (coverBtn) coverBtn.classList.toggle('hidden', isOtherProfile);
+      if (avatarCamBtn) avatarCamBtn.classList.toggle('hidden', isOtherProfile);
+      if (ownActions) ownActions.classList.toggle('hidden', isOtherProfile);
+      if (otherActions) otherActions.classList.toggle('hidden', !isOtherProfile);
+      if (ownStatusBox) ownStatusBox.classList.toggle('hidden', isOtherProfile);
+      if (otherStatusBox) otherStatusBox.classList.toggle('hidden', !isOtherProfile);
+
+      if (isOtherProfile) {
+        const editBioBox = document.getElementById('edit-bio-box');
+        if (editBioBox) editBioBox.classList.add('hidden');
+
+        const isFollowing = (acc.following || []).includes(targetUser.accountId);
+        const followBtn = document.getElementById('profile-follow-btn');
+        if (followBtn) {
+          followBtn.onclick = () => toggleFollow(targetUser.accountId);
+          if (isFollowing) {
+            followBtn.className = 'px-5 py-2.5 rounded-2xl bg-slate-200 dark:bg-slate-800 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 text-slate-800 dark:text-slate-200 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all';
+            followBtn.innerHTML = '<i class="fa-solid fa-user-check"></i><span>Following</span>';
+          } else {
+            followBtn.className = 'px-5 py-2.5 rounded-2xl bg-pulse-600 hover:bg-pulse-700 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md shadow-pulse-600/20 transition-all';
+            followBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i><span>Follow</span>';
+          }
+        }
+
+        const banBtn = document.getElementById('profile-ban-btn');
+        if (banBtn) {
+          const showBan = ownerStatus && !targetOwnerStatus;
+          banBtn.classList.toggle('hidden', !showBan);
+          if (showBan) {
+            banBtn.onclick = () => openBanModal(targetUser.accountId, targetUser.handle);
+          }
+        }
+
+        const otherStatusText = document.getElementById('profile-other-status-text');
+        if (otherStatusText) {
+          const st = targetUser.status || 'online';
+          otherStatusText.textContent = st === 'away' ? '🟡 Away' : st === 'dnd' ? '🔴 Do Not Disturb' : '🟢 Online';
         }
       }
 
@@ -1162,26 +1292,36 @@
       const profileEmail = document.getElementById('profile-banner-email');
       const profileBio = document.getElementById('profile-banner-bio');
 
-      if (profileAvatar) profileAvatar.src = acc.avatarUrl;
-      if (profileName) profileName.textContent = acc.name;
-      if (profileHandle) profileHandle.textContent = acc.handle;
-      if (profileEmail) profileEmail.textContent = acc.email;
-      if (profileBio) profileBio.textContent = acc.bio || 'New member on Pulse.';
+      if (profileAvatar) profileAvatar.src = targetUser.avatarUrl;
+      if (profileName) profileName.textContent = targetUser.name;
+      if (profileHandle) profileHandle.textContent = targetUser.handle;
+      if (profileEmail) {
+        profileEmail.textContent = targetUser.email || '';
+        profileEmail.classList.toggle('hidden', isOtherProfile && !ownerStatus);
+      }
+      if (profileBio) profileBio.textContent = targetUser.bio || 'New member on Pulse.';
 
       const sidebarOwnerBadge = document.getElementById('sidebar-owner-badge');
       const profileOwnerBadge = document.getElementById('profile-owner-badge');
       if (sidebarOwnerBadge) sidebarOwnerBadge.classList.toggle('hidden', !ownerStatus);
-      if (profileOwnerBadge) profileOwnerBadge.classList.toggle('hidden', !ownerStatus);
+      if (profileOwnerBadge) profileOwnerBadge.classList.toggle('hidden', !targetOwnerStatus);
 
       const badgesContainer = document.getElementById('profile-badges-container');
-      if (badgesContainer) badgesContainer.innerHTML = getUserBadgesHtml(acc.accountId);
+      if (badgesContainer) badgesContainer.innerHTML = getUserBadgesHtml(targetUser.accountId);
 
       const statusSelect = document.getElementById('profile-status-select');
       if (statusSelect) statusSelect.value = acc.status || 'online';
 
-      const userPostCount = (window.appState.posts || []).filter((p) => p.uid === acc.accountId).length;
+      const userPostCount = (window.appState.posts || []).filter((p) => p.uid === targetUser.accountId).length;
       const postCountEl = document.getElementById('profile-post-count');
       if (postCountEl) postCountEl.textContent = userPostCount;
+
+      const followersCount = (window.appState.accounts || []).filter((a) => (a.following || []).includes(targetUser.accountId)).length;
+      const followingCount = (targetUser.following || []).length;
+      const followersEl = document.getElementById('profile-followers-count');
+      const followingEl = document.getElementById('profile-following-count');
+      if (followersEl) followersEl.textContent = followersCount;
+      if (followingEl) followingEl.textContent = followingCount;
     }
 
     function renderMembersList() {
@@ -1189,7 +1329,7 @@
       const badge = document.getElementById('member-count-badge');
       let accounts = window.appState.accounts || [];
 
-      const visibleAccounts = accounts.filter(a => a.status !== 'dnd');
+      const visibleAccounts = accounts.filter((a) => a.status !== 'dnd');
 
       if (badge) badge.textContent = `${visibleAccounts.length} online`;
       if (!container) return;
@@ -1201,10 +1341,12 @@
 
       const isCurrentUserOwner = window.appState.currentAccount ? isOwnerAccount(window.appState.currentAccount) : false;
 
-      container.innerHTML = accounts.slice(0, 6).map((acc) => {
+      container.innerHTML = accounts.slice(0, 8).map((acc) => {
         const isAccOwner = isOwnerAccount(acc);
         const isBanned = checkBanStatus(acc);
-        const banBtn = (isCurrentUserOwner && !isAccOwner) ? `<button onclick="openBanModal('${acc.accountId}', '${escapeHtml(acc.handle)}')" title="Manage Ban" class="text-slate-400 hover:text-rose-500 px-1.5 shrink-0 transition-colors"><i class="fa-solid fa-gavel text-sm"></i></button>` : '';
+        const banBtn = (isCurrentUserOwner && !isAccOwner)
+          ? `<button onclick="event.stopPropagation(); openBanModal('${acc.accountId}', '${escapeHtml(acc.handle)}')" title="Manage Ban" class="text-slate-400 hover:text-rose-500 px-1.5 shrink-0 transition-colors"><i class="fa-solid fa-gavel text-sm"></i></button>`
+          : '';
 
         let statusColor = 'bg-emerald-500';
         if (acc.status === 'away') statusColor = 'bg-amber-500';
@@ -1212,11 +1354,11 @@
         if (isBanned) statusColor = 'bg-rose-800 dark:bg-rose-900';
 
         return `
-        <div class="flex items-center gap-2.5 p-1.5 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors ${acc.status === 'dnd' && !isCurrentUserOwner ? 'hidden' : ''}">
+        <div onclick="viewUserProfile('${acc.accountId}')" class="flex items-center gap-2.5 p-1.5 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800/70 cursor-pointer transition-colors ${acc.status === 'dnd' && !isCurrentUserOwner ? 'hidden' : ''}">
           <img src="${acc.avatarUrl}" alt="${escapeHtml(acc.name)}" class="w-9 h-9 rounded-full object-cover bg-white ring-1 ${isAccOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-700'} shrink-0 ${isBanned ? 'opacity-50 grayscale' : ''}" />
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <p class="text-xs font-bold truncate ${isBanned ? 'text-slate-400 line-through' : ''}">${escapeHtml(acc.name)}</p>
+              <p class="text-xs font-bold truncate hover:underline hover:text-pulse-600 dark:hover:text-pulse-400 ${isBanned ? 'text-slate-400 line-through' : ''}">${escapeHtml(acc.name)}</p>
               ${isAccOwner ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0"><i class="fa-solid fa-crown text-[8px]"></i> Owner</span>` : ''}
               ${isBanned ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0"><i class="fa-solid fa-ban text-[8px]"></i> Banned</span>` : ''}
             </div>
@@ -1229,84 +1371,94 @@
       }).join('');
     }
 
-    // ==================== NAVIGATION, SEARCH, FILTERS & PROFILE ====================
+    // ==================== NAVIGATION, SEARCH, FILTERS & MODERATION ====================
     window.activeBanTargetId = null;
 
     window.openBanModal = function(accountId, handle) {
-       window.activeBanTargetId = accountId;
-       document.getElementById('ban-target-handle').textContent = handle;
-       document.getElementById('ban-modal').classList.remove('hidden');
-       document.getElementById('ban-modal').classList.add('flex');
-       
-       const acc = window.appState.accounts.find(a => a.accountId === accountId);
-       const isCurrentlyBanned = acc && checkBanStatus(acc);
-       document.getElementById('lift-ban-btn').classList.toggle('hidden', !isCurrentlyBanned);
+      window.activeBanTargetId = accountId;
+      document.getElementById('ban-target-handle').textContent = handle;
+      document.getElementById('ban-modal').classList.remove('hidden');
+      document.getElementById('ban-modal').classList.add('flex');
+
+      const acc = window.appState.accounts.find((a) => a.accountId === accountId);
+      const isCurrentlyBanned = acc && checkBanStatus(acc);
+      document.getElementById('lift-ban-btn').classList.toggle('hidden', !isCurrentlyBanned);
     };
 
     window.closeBanModal = function() {
-       window.activeBanTargetId = null;
-       document.getElementById('ban-modal').classList.add('hidden');
-       document.getElementById('ban-modal').classList.remove('flex');
+      window.activeBanTargetId = null;
+      document.getElementById('ban-modal').classList.add('hidden');
+      document.getElementById('ban-modal').classList.remove('flex');
     };
 
     window.submitBan = async function(duration) {
-       if (!window.activeBanTargetId) return;
-       const acc = window.appState.accounts.find(a => a.accountId === window.activeBanTargetId);
-       if (!acc) return;
-       
-       if (duration === 'lift') {
-           acc.bannedPermanent = false;
-           acc.bannedUntil = null;
-       } else if (duration === 'permanent') {
-           acc.bannedPermanent = true;
-           acc.bannedUntil = null;
-       } else {
-           const now = Date.now();
-           acc.bannedPermanent = false;
-           if (duration === '1h') acc.bannedUntil = now + (60 * 60 * 1000);
-           else if (duration === '24h') acc.bannedUntil = now + (24 * 60 * 60 * 1000);
-           else if (duration === '7d') acc.bannedUntil = now + (7 * 24 * 60 * 60 * 1000);
-       }
-       
-       saveLocal();
-       renderMembersList();
-       closeBanModal();
-       showToast(duration === 'lift' ? `Ban lifted for ${acc.handle}` : `${acc.handle} has been banned`);
-       
-       if (firebaseReady && db && firestoreApi && acc.docId) {
-         await firestoreApi.updateDoc(
-           firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
-           { bannedPermanent: acc.bannedPermanent || false, bannedUntil: acc.bannedUntil || null }
-         );
-       } else if (pulseNet) {
-         pulseNet.get('accounts').get(acc.accountId).put({
-             bannedPermanent: acc.bannedPermanent || false,
-             bannedUntil: acc.bannedUntil || null
-         });
-       }
+      if (!window.activeBanTargetId) return;
+      const acc = window.appState.accounts.find((a) => a.accountId === window.activeBanTargetId);
+      if (!acc) return;
+
+      if (duration === 'lift') {
+        acc.bannedPermanent = false;
+        acc.bannedUntil = null;
+      } else if (duration === 'permanent') {
+        acc.bannedPermanent = true;
+        acc.bannedUntil = null;
+      } else {
+        const now = Date.now();
+        acc.bannedPermanent = false;
+        if (duration === '1h') acc.bannedUntil = now + (60 * 60 * 1000);
+        else if (duration === '24h') acc.bannedUntil = now + (24 * 60 * 60 * 1000);
+        else if (duration === '7d') acc.bannedUntil = now + (7 * 24 * 60 * 60 * 1000);
+      }
+
+      saveLocal();
+      renderMembersList();
+      closeBanModal();
+      showToast(duration === 'lift' ? `Ban lifted for ${acc.handle}` : `${acc.handle} has been banned`);
+
+      if (firebaseReady && db && firestoreApi && acc.docId) {
+        await firestoreApi.updateDoc(
+          firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
+          { bannedPermanent: acc.bannedPermanent || false, bannedUntil: acc.bannedUntil || null }
+        );
+      } else if (pulseNet) {
+        pulseNet.get('accounts').get(acc.accountId).put({
+          bannedPermanent: acc.bannedPermanent || false,
+          bannedUntil: acc.bannedUntil || null
+        });
+      }
     };
 
     window.updateUserStatus = async function(newStatus) {
       const acc = window.appState.currentAccount;
       if (!acc) return;
       acc.status = newStatus;
-      
-      const accIdx = window.appState.accounts.findIndex(a => a.accountId === acc.accountId);
+
+      const accIdx = window.appState.accounts.findIndex((a) => a.accountId === acc.accountId);
       if (accIdx !== -1) window.appState.accounts[accIdx].status = newStatus;
-      
+
       saveLocal();
       renderMembersList();
-      
+      showToast(`Status updated to ${newStatus === 'away' ? 'Away' : newStatus === 'dnd' ? 'Do Not Disturb' : 'Online'}`);
+
       if (firebaseReady && db && firestoreApi && acc.docId) {
-         firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId), { status: newStatus });
+        try {
+          await firestoreApi.updateDoc(
+            firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
+            { status: newStatus }
+          );
+        } catch (err) {
+          console.warn('Status sync warning:', err);
+        }
       } else if (pulseNet) {
-         pulseNet.get('accounts').get(acc.accountId).put({ status: newStatus });
+        pulseNet.get('accounts').get(acc.accountId).put({ status: newStatus });
       }
-      showToast("Status updated");
     };
 
-    window.switchTab = function(tab) {
+    window.switchTab = function(tab, preserveViewedUser = false) {
       window.appState.activeTab = tab;
+      if (tab === 'profile' && !preserveViewedUser) {
+        window.appState.viewedUserId = null;
+      }
 
       document.querySelectorAll('.nav-btn').forEach((btn) => {
         const isActive = btn.dataset.tab === tab;
@@ -1333,21 +1485,24 @@
       const headerTitle = document.getElementById('header-title');
       const headerSubtitle = document.getElementById('header-subtitle');
 
+      const acc = window.appState.currentAccount;
+      const isOtherProfile = tab === 'profile' && Boolean(window.appState.viewedUserId && acc && window.appState.viewedUserId !== acc.accountId);
+
       if (profileBanner) profileBanner.classList.toggle('hidden', tab !== 'profile');
       if (exploreHeader) exploreHeader.classList.toggle('hidden', tab !== 'explore');
-      
+
       const feedToggle = document.getElementById('feed-mode-toggle');
       if (feedToggle) feedToggle.classList.toggle('hidden', tab !== 'home');
 
       const hideFeed = tab === 'chess';
-      if (composerSection) composerSection.classList.toggle('hidden', tab === 'bookmarks' || tab === 'explore' || hideFeed);
+      if (composerSection) composerSection.classList.toggle('hidden', tab === 'bookmarks' || tab === 'explore' || hideFeed || isOtherProfile);
       if (feedContainer) feedContainer.classList.toggle('hidden', hideFeed);
-      
+
       if (chessSection) {
-         chessSection.classList.toggle('hidden', tab !== 'chess');
-         if (tab === 'chess') {
-            listenToChallenges();
-         }
+        chessSection.classList.toggle('hidden', tab !== 'chess');
+        if (tab === 'chess') {
+          listenToChallenges();
+        }
       }
 
       const titles = {
@@ -1357,15 +1512,20 @@
         profile: ['Your Profile', 'Manage your bio, avatar, and pulses'],
         chess: ['Pulse Chess', 'Play bots or challenge online friends']
       };
-      const [t, s] = titles[tab] || titles.home;
+      let [t, s] = titles[tab] || titles.home;
+      if (isOtherProfile) {
+        const viewedUser = getProfileUser(window.appState.viewedUserId);
+        t = viewedUser ? viewedUser.name : 'Member Profile';
+        s = viewedUser ? `${viewedUser.handle} · Member Profile` : 'Viewing member profile';
+      }
       if (headerTitle) headerTitle.textContent = t;
       if (headerSubtitle) headerSubtitle.textContent = s;
 
       updateAuthUI();
       if (!hideFeed) {
-         renderFeed();
+        renderFeed();
       } else if (emptyState) {
-         emptyState.classList.add('hidden');
+        emptyState.classList.add('hidden');
       }
     };
 
@@ -1501,33 +1661,10 @@
 
     window.attachCustomPostPhoto = function(event) {
       const file = event.target.files && event.target.files[0];
-      if (!file || !file.type.startsWith('image/')) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 800;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w > h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          attachSamplePhoto(canvas.toDataURL('image/jpeg', 0.82));
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
+      if (!file) return;
+      resizeImageFile(file, 800, 0.82, (dataUrl) => {
+        attachSamplePhoto(dataUrl);
+      });
     };
 
     window.removeAttachedPhoto = function() {
@@ -1543,13 +1680,13 @@
 
       const input = document.getElementById('post-input');
       const text = input ? input.value.trim() : '';
-      
+
       const opt1 = document.getElementById('poll-opt-1') ? document.getElementById('poll-opt-1').value.trim() : '';
       const opt2 = document.getElementById('poll-opt-2') ? document.getElementById('poll-opt-2').value.trim() : '';
       const pollDrawer = document.getElementById('poll-drawer');
       let pollData = null;
       if (opt1 && opt2 && pollDrawer && !pollDrawer.classList.contains('hidden')) {
-         pollData = { options: [{text: opt1, votes: []}, {text: opt2, votes: []}] };
+        pollData = { options: [{ text: opt1, votes: [] }, { text: opt2, votes: [] }] };
       }
 
       if (!text && !window.appState.attachedPhoto && !pollData) {
@@ -1616,85 +1753,85 @@
     };
 
     window.submitVote = async function(postId, optIdx) {
-       const acc = window.appState.currentAccount;
-       const post = window.appState.posts.find(p => p.id === postId);
-       if (!acc || !post || !post.poll) return showToast("Sign in to vote!");
+      const acc = window.appState.currentAccount;
+      const post = window.appState.posts.find((p) => p.id === postId);
+      if (!acc || !post || !post.poll) return showToast("Sign in to vote!");
 
-       post.poll.options.forEach(o => {
-          if (!o.votes) o.votes = [];
-          o.votes = o.votes.filter(v => v !== acc.accountId);
-       });
-       post.poll.options[optIdx].votes.push(acc.accountId);
+      post.poll.options.forEach((o) => {
+        if (!o.votes) o.votes = [];
+        o.votes = o.votes.filter((v) => v !== acc.accountId);
+      });
+      post.poll.options[optIdx].votes.push(acc.accountId);
 
-       saveLocal();
-       renderFeed();
+      saveLocal();
+      renderFeed();
 
-       if (firebaseReady && db && firestoreApi) {
-          firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { poll: post.poll });
-       } else if (pulseNet) {
-          pulseNet.get('posts').get(postId).put({ pollJson: JSON.stringify(post.poll) });
-       }
+      if (firebaseReady && db && firestoreApi) {
+        firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { poll: post.poll });
+      } else if (pulseNet) {
+        pulseNet.get('posts').get(postId).put({ pollJson: JSON.stringify(post.poll) });
+      }
     };
 
     window.openEditModal = function(postId) {
-       const post = window.appState.posts.find(p => p.id === postId);
-       if (!post) return;
-       window.activeEditPostId = postId;
-       document.getElementById('edit-post-input').value = post.content || '';
-       document.getElementById('edit-post-modal').classList.remove('hidden');
-       document.getElementById('edit-post-modal').classList.add('flex');
+      const post = window.appState.posts.find((p) => p.id === postId);
+      if (!post) return;
+      window.activeEditPostId = postId;
+      document.getElementById('edit-post-input').value = post.content || '';
+      document.getElementById('edit-post-modal').classList.remove('hidden');
+      document.getElementById('edit-post-modal').classList.add('flex');
     };
 
     window.closeEditModal = function() {
-       window.activeEditPostId = null;
-       document.getElementById('edit-post-modal').classList.add('hidden');
-       document.getElementById('edit-post-modal').classList.remove('flex');
+      window.activeEditPostId = null;
+      document.getElementById('edit-post-modal').classList.add('hidden');
+      document.getElementById('edit-post-modal').classList.remove('flex');
     };
 
     window.submitEditPost = async function() {
-       if (!window.activeEditPostId) return;
-       const post = window.appState.posts.find(p => p.id === window.activeEditPostId);
-       const acc = window.appState.currentAccount;
-       if (!post || !acc || post.uid !== acc.accountId) return closeEditModal();
+      if (!window.activeEditPostId) return;
+      const post = window.appState.posts.find((p) => p.id === window.activeEditPostId);
+      const acc = window.appState.currentAccount;
+      if (!post || !acc || post.uid !== acc.accountId) return closeEditModal();
 
-       if (Date.now() - post.createdAt > 300000) {
-           showToast("Edit time limit (5 mins) has expired.");
-           return closeEditModal();
-       }
+      if (Date.now() - post.createdAt > 300000) {
+        showToast("Edit time limit (5 mins) has expired.");
+        return closeEditModal();
+      }
 
-       const newContent = document.getElementById('edit-post-input').value.trim();
-       if (!newContent) return showToast("Post cannot be empty.");
+      const newContent = document.getElementById('edit-post-input').value.trim();
+      if (!newContent) return showToast("Post cannot be empty.");
 
-       post.content = newContent;
-       post.editedAt = Date.now();
-       
-       saveLocal();
-       renderFeed();
-       closeEditModal();
+      post.content = newContent;
+      post.editedAt = Date.now();
 
-       if (firebaseReady && db && firestoreApi) {
-          firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', post.id), { content: newContent, editedAt: post.editedAt });
-       } else if (pulseNet) {
-          pulseNet.get('posts').get(post.id).put({ content: newContent, editedAt: post.editedAt });
-       }
-       showToast("Pulse edited successfully!");
+      saveLocal();
+      renderFeed();
+      closeEditModal();
+
+      if (firebaseReady && db && firestoreApi) {
+        firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', post.id), { content: newContent, editedAt: post.editedAt });
+      } else if (pulseNet) {
+        pulseNet.get('posts').get(post.id).put({ content: newContent, editedAt: post.editedAt });
+      }
+      showToast("Pulse edited successfully!");
     };
 
     window.reportPost = async function(postId) {
       const acc = window.appState.currentAccount;
       if (!acc) return showToast("Sign in to report.");
-      const post = window.appState.posts.find(p => p.id === postId);
+      const post = window.appState.posts.find((p) => p.id === postId);
       if (!post) return;
 
       if (!post.reports) post.reports = [];
       if (!post.reports.includes(acc.accountId)) {
-         post.reports.push(acc.accountId);
-         saveLocal();
-         if (firebaseReady && db && firestoreApi) {
-            firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { reports: post.reports });
-         } else if (pulseNet) {
-            pulseNet.get('posts').get(postId).put({ reportsJson: JSON.stringify(post.reports) });
-         }
+        post.reports.push(acc.accountId);
+        saveLocal();
+        if (firebaseReady && db && firestoreApi) {
+          firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { reports: post.reports });
+        } else if (pulseNet) {
+          pulseNet.get('posts').get(postId).put({ reportsJson: JSON.stringify(post.reports) });
+        }
       }
       showToast("Post reported to administrators.");
     };
@@ -1846,45 +1983,46 @@
     };
 
     window.setFeedMode = function(mode) {
-       window.appState.feedMode = mode;
-       const btnGlobal = document.getElementById('btn-feed-global');
-       const btnFollowing = document.getElementById('btn-feed-following');
-       
-       if (mode === 'global') {
-          btnGlobal.className = 'px-2.5 py-1 rounded text-[11px] font-bold bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white transition-all';
-          btnFollowing.className = 'px-2.5 py-1 rounded text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-all';
-       } else {
-          btnFollowing.className = 'px-2.5 py-1 rounded text-[11px] font-bold bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white transition-all';
-          btnGlobal.className = 'px-2.5 py-1 rounded text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-all';
-       }
-       renderFeed();
+      window.appState.feedMode = mode;
+      const btnGlobal = document.getElementById('btn-feed-global');
+      const btnFollowing = document.getElementById('btn-feed-following');
+
+      if (mode === 'global') {
+        btnGlobal.className = 'px-2.5 py-1 rounded text-[11px] font-bold bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white transition-all';
+        btnFollowing.className = 'px-2.5 py-1 rounded text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-all';
+      } else {
+        btnFollowing.className = 'px-2.5 py-1 rounded text-[11px] font-bold bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white transition-all';
+        btnGlobal.className = 'px-2.5 py-1 rounded text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-all';
+      }
+      renderFeed();
     };
 
     window.toggleFollow = async function(targetUid) {
-       const acc = window.appState.currentAccount;
-       if (!acc) return showToast("Sign in to follow!");
-       
-       if (!acc.following) acc.following = [];
-       const idx = acc.following.indexOf(targetUid);
-       
-       if (idx === -1) {
-          acc.following.push(targetUid);
-          showToast("Followed user!");
-       } else {
-          acc.following.splice(idx, 1);
-          showToast("Unfollowed user.");
-       }
-       
-       const accIdx = window.appState.accounts.findIndex(a => a.accountId === acc.accountId);
-       if (accIdx !== -1) window.appState.accounts[accIdx].following = acc.following;
-       saveLocal();
-       renderFeed();
+      const acc = window.appState.currentAccount;
+      if (!acc) return showToast("Sign in to follow!");
 
-       if (firebaseReady && db && firestoreApi && acc.docId) {
-          firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId), { following: acc.following });
-       } else if (pulseNet) {
-          pulseNet.get('accounts').get(acc.accountId).put({ followingJson: JSON.stringify(acc.following) });
-       }
+      if (!acc.following) acc.following = [];
+      const idx = acc.following.indexOf(targetUid);
+
+      if (idx === -1) {
+        acc.following.push(targetUid);
+        showToast("Followed user!");
+      } else {
+        acc.following.splice(idx, 1);
+        showToast("Unfollowed user.");
+      }
+
+      const accIdx = window.appState.accounts.findIndex((a) => a.accountId === acc.accountId);
+      if (accIdx !== -1) window.appState.accounts[accIdx].following = acc.following;
+      saveLocal();
+      updateAuthUI();
+      renderFeed();
+
+      if (firebaseReady && db && firestoreApi && acc.docId) {
+        firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId), { following: acc.following });
+      } else if (pulseNet) {
+        pulseNet.get('accounts').get(acc.accountId).put({ followingJson: JSON.stringify(acc.following) });
+      }
     };
 
     function formatRelativeTime(createdAt) {
@@ -1899,12 +2037,12 @@
     }
 
     function getUserBadgesHtml(accountId) {
-       const userPosts = window.appState.posts.filter(p => p.uid === accountId);
-       let html = '';
-       if (userPosts.length >= 1) html += `<span title="First Pulse (Pioneer)" class="cursor-help text-sm drop-shadow-sm">🎯</span>`;
-       if (userPosts.length >= 5) html += `<span title="Active Publisher (5+ Posts)" class="cursor-help text-sm drop-shadow-sm ml-0.5">🔥</span>`;
-       if (userPosts.some(p => (p.likes || []).length >= 3)) html += `<span title="Community Favorite (3+ Likes)" class="cursor-help text-sm drop-shadow-sm ml-0.5">⭐</span>`;
-       return html;
+      const userPosts = window.appState.posts.filter((p) => p.uid === accountId);
+      let html = '';
+      if (userPosts.length >= 1) html += `<span title="First Pulse (Pioneer)" class="cursor-help text-sm drop-shadow-sm">🎯</span>`;
+      if (userPosts.length >= 5) html += `<span title="Active Publisher (5+ Posts)" class="cursor-help text-sm drop-shadow-sm ml-0.5">🔥</span>`;
+      if (userPosts.some((p) => (p.likes || []).length >= 3)) html += `<span title="Community Favorite (3+ Likes)" class="cursor-help text-sm drop-shadow-sm ml-0.5">⭐</span>`;
+      return html;
     }
 
     function renderFeed() {
@@ -1921,9 +2059,12 @@
       let filtered = [...(window.appState.posts || [])].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
       if (tab === 'home' && window.appState.feedMode === 'following' && acc) {
-         filtered = filtered.filter(p => (acc.following || []).includes(p.uid) || p.uid === acc.accountId);
-      } else if (tab === 'profile' && acc) {
-        filtered = filtered.filter((p) => p.uid === acc.accountId);
+        filtered = filtered.filter((p) => (acc.following || []).includes(p.uid) || p.uid === acc.accountId);
+      } else if (tab === 'profile') {
+        const targetUid = window.appState.viewedUserId || (acc && acc.accountId);
+        if (targetUid) {
+          filtered = filtered.filter((p) => p.uid === targetUid);
+        }
       } else if (tab === 'bookmarks') {
         filtered = filtered.filter((p) => savedBookmarks.includes(p.id));
       }
@@ -1953,8 +2094,9 @@
           titleEl.textContent = 'No saved bookmarks yet';
           descEl.textContent = 'Tap the bookmark icon on any pulse to save it here.';
         } else if (tab === 'profile') {
-          titleEl.textContent = 'You haven’t posted any pulses yet';
-          descEl.textContent = 'Use the composer above to share your first update!';
+          const isOther = window.appState.viewedUserId && acc && window.appState.viewedUserId !== acc.accountId;
+          titleEl.textContent = isOther ? 'No pulses posted yet' : 'You haven’t posted any pulses yet';
+          descEl.textContent = isOther ? 'This member hasn’t shared any pulses yet.' : 'Use the composer above to share your first update!';
         } else if (tab === 'home' && window.appState.feedMode === 'following') {
           titleEl.textContent = 'Your following feed is empty';
           descEl.textContent = 'Discover and follow users in the Global feed to see their posts here.';
@@ -1979,7 +2121,7 @@
         const postFromOwner = isPostByOwner(post);
         const displayTime = formatRelativeTime(post.createdAt);
         const badgesHtml = getUserBadgesHtml(post.uid);
-        
+
         const hasReports = (post.reports && post.reports.length > 0);
         const showReportWarning = isCurrentUserOwner && hasReports;
 
@@ -1987,15 +2129,15 @@
           <article class="p-4 sm:px-5 hover:bg-slate-100/50 dark:bg-slate-900/40 transition-colors animate-post-in ${showReportWarning ? 'border-l-4 border-rose-500 bg-rose-50/50 dark:bg-rose-950/20' : ''}">
             ${showReportWarning ? `<div class="mb-2 text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5"><i class="fa-solid fa-flag"></i> Reported by ${post.reports.length} user(s)</div>` : ''}
             <div class="flex gap-3.5">
-              <img src="${post.authorAvatar}" class="w-11 h-11 rounded-full object-cover shrink-0 ring-1 ${postFromOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-800'} bg-white" />
+              <img src="${post.authorAvatar}" onclick="viewUserProfile('${post.uid}')" title="View ${escapeHtml(post.authorName)}'s profile" class="w-11 h-11 rounded-full object-cover shrink-0 cursor-pointer hover:opacity-90 transition-opacity ring-1 ${postFromOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-800'} bg-white" />
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                    <span class="font-bold text-sm sm:text-[15px] truncate">${escapeHtml(post.authorName)}</span>
+                    <button type="button" onclick="viewUserProfile('${post.uid}')" class="font-bold text-sm sm:text-[15px] truncate hover:underline hover:text-pulse-600 dark:hover:text-pulse-400 cursor-pointer text-left transition-colors">${escapeHtml(post.authorName)}</button>
                     <i class="fa-solid fa-circle-check text-pulse-500 text-xs"></i>
                     ${postFromOwner ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm"><i class="fa-solid fa-crown text-[9px]"></i> Owner</span>` : ''}
                     ${badgesHtml}
-                    <span class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(post.authorHandle)}</span>
+                    <span onclick="viewUserProfile('${post.uid}')" class="text-xs text-slate-500 dark:text-slate-400 truncate cursor-pointer hover:underline">${escapeHtml(post.authorHandle)}</span>
                     ${!isAuthor && acc ? `<button onclick="toggleFollow('${post.uid}')" class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md transition-colors ${isFollowing ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-900/50' : 'bg-pulse-100 dark:bg-pulse-900/60 text-pulse-600 dark:text-pulse-400 hover:bg-pulse-200 dark:hover:bg-pulse-900'}">${isFollowing ? 'Following' : 'Follow'}</button>` : ''}
                     <span class="text-slate-400 text-xs ml-1">·</span>
                     <span class="text-xs text-slate-500">${displayTime}</span>
@@ -2004,7 +2146,7 @@
 
                   <div class="flex items-center gap-2">
                     ${post.mood ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${post.mood}</span>` : ''}
-                    ${isCurrentUserOwner && !isAuthor ? `<button onclick="openBanModal('${post.uid}', '${escapeHtml(post.authorHandle)}')" title="Ban User" class="text-slate-400 hover:text-rose-500 text-xs p-1 transition-colors"><i class="fa-solid fa-gavel"></i></button>` : ''}
+                    ${isCurrentUserOwner && !isAuthor && !postFromOwner ? `<button onclick="openBanModal('${post.uid}', '${escapeHtml(post.authorHandle)}')" title="Ban User" class="text-slate-400 hover:text-rose-500 text-xs p-1 transition-colors"><i class="fa-solid fa-gavel"></i></button>` : ''}
                     ${canEditPost ? `<button onclick="openEditModal('${post.id}')" title="Edit Pulse (Within 5 mins)" class="text-slate-400 hover:text-pulse-500 text-xs p-1"><i class="fa-solid fa-pen"></i></button>` : ''}
                     ${canDeletePost ? `<button onclick="deletePost('${post.id}')" title="${isCurrentUserOwner && !isAuthor ? 'Owner: Delete Post' : 'Delete Pulse'}" class="text-slate-400 hover:text-rose-500 text-xs p-1"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                     ${!isAuthor && acc && !isCurrentUserOwner ? `<button onclick="reportPost('${post.id}')" title="Report Pulse" class="text-slate-300 hover:text-rose-500 text-xs p-1 transition-colors"><i class="fa-solid fa-flag"></i></button>` : ''}
@@ -2018,10 +2160,10 @@
                 ${post.poll && post.poll.options ? `
                   <div class="mt-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
                     ${post.poll.options.map((opt, i) => {
-                       const totalVotes = post.poll.options.reduce((sum, o) => sum + (o.votes || []).length, 0);
-                       const pct = totalVotes > 0 ? Math.round(((opt.votes || []).length / totalVotes) * 100) : 0;
-                       const myVote = acc && (opt.votes || []).includes(acc.accountId);
-                       return `
+                      const totalVotes = post.poll.options.reduce((sum, o) => sum + (o.votes || []).length, 0);
+                      const pct = totalVotes > 0 ? Math.round(((opt.votes || []).length / totalVotes) * 100) : 0;
+                      const myVote = acc && (opt.votes || []).includes(acc.accountId);
+                      return `
                          <button onclick="submitVote('${post.id}', ${i})" class="relative w-full text-left overflow-hidden rounded-xl border ${myVote ? 'border-pulse-500 bg-pulse-50 dark:bg-pulse-900/30' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'} p-2.5 transition-all group hover:border-pulse-300">
                            <div class="absolute inset-y-0 left-0 bg-pulse-100 dark:bg-pulse-900/40 z-0 transition-all duration-500" style="width: ${pct}%"></div>
                            <div class="relative z-10 flex justify-between text-sm font-semibold ${myVote ? 'text-pulse-700 dark:text-pulse-300' : 'text-slate-700 dark:text-slate-200'}">
@@ -2073,11 +2215,11 @@
                       const canDeleteComment = (acc && c.uid === acc.accountId) || isCurrentUserOwner;
                       return `
                       <div class="flex gap-2 text-xs bg-slate-100/70 dark:bg-slate-800/60 rounded-2xl p-2.5">
-                        <img src="${c.avatar}" class="w-6 h-6 rounded-full object-cover shrink-0 bg-white" />
+                        <img src="${c.avatar}" ${c.uid ? `onclick="viewUserProfile('${c.uid}')"` : ''} class="w-6 h-6 rounded-full object-cover shrink-0 bg-white ${c.uid ? 'cursor-pointer hover:opacity-90' : ''}" />
                         <div class="flex-1 min-w-0">
                           <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-1.5 flex-wrap">
-                              <span class="font-bold">${escapeHtml(c.author)}</span>
+                              <button type="button" ${c.uid ? `onclick="viewUserProfile('${c.uid}')"` : ''} class="font-bold ${c.uid ? 'hover:underline hover:text-pulse-600 dark:hover:text-pulse-400 cursor-pointer' : ''} text-left">${escapeHtml(c.author)}</button>
                               ${commentFromOwner ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400"><i class="fa-solid fa-crown text-[8px]"></i> Owner</span>` : ''}
                               <span class="text-slate-400">${escapeHtml(c.handle || '')}</span>
                             </div>
@@ -2156,30 +2298,30 @@
     let chessGame = null;
     let selectedSquare = null;
     let playerColor = 'w';
-    let gameMode = 'bot'; 
+    let gameMode = 'bot';
     let botElo = 1200;
     let onlineGameId = null;
     let isMyTurn = true;
     let challengesUnsub = null;
     let activeGameUnsub = null;
     let pendingPromotion = null;
-    
+
     function initChessboard() {
       const board = document.getElementById('chessboard');
       board.innerHTML = '';
       const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
       const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
-      
+
       const rankOrder = playerColor === 'w' ? ranks : [...ranks].reverse();
       const fileOrder = playerColor === 'w' ? files : [...files].reverse();
-      
+
       for (let r = 0; r < 8; r++) {
         for (let f = 0; f < 8; f++) {
           const rank = rankOrder[r];
           const file = fileOrder[f];
           const square = file + rank;
           const isLight = (r + f) % 2 === 0;
-          
+
           const sqDiv = document.createElement('div');
           sqDiv.className = `chess-square ${isLight ? 'sq-light' : 'sq-dark'}`;
           sqDiv.dataset.sq = square;
@@ -2188,20 +2330,20 @@
         }
       }
     }
-    
+
     function updateBoard() {
       if (!chessGame) return;
       const pieces = chessGame.board();
       const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
       const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
-      
-      document.querySelectorAll('.chess-square').forEach(sq => {
+
+      document.querySelectorAll('.chess-square').forEach((sq) => {
         sq.innerHTML = '';
         sq.classList.remove('sq-selected', 'sq-valid');
       });
-      
+
       const pieceIcons = { k: 'fa-chess-king', q: 'fa-chess-queen', r: 'fa-chess-rook', b: 'fa-chess-bishop', n: 'fa-chess-knight', p: 'fa-chess-pawn' };
-      
+
       for (let r = 0; r < 8; r++) {
         for (let f = 0; f < 8; f++) {
           const piece = pieces[r][f];
@@ -2209,41 +2351,41 @@
             const squareId = files[f] + ranks[r];
             const sqDiv = document.querySelector(`.chess-square[data-sq="${squareId}"]`);
             if (sqDiv) {
-               const pIcon = document.createElement('i');
-               pIcon.className = `fa-solid ${pieceIcons[piece.type]} chess-piece piece-${piece.color}`;
-               sqDiv.appendChild(pIcon);
+              const pIcon = document.createElement('i');
+              pIcon.className = `fa-solid ${pieceIcons[piece.type]} chess-piece piece-${piece.color}`;
+              sqDiv.appendChild(pIcon);
             }
           }
         }
       }
-      
+
       if (selectedSquare) {
         const sq = document.querySelector(`.chess-square[data-sq="${selectedSquare}"]`);
         if (sq) sq.classList.add('sq-selected');
-        
+
         const moves = chessGame.moves({ square: selectedSquare, verbose: true });
-        moves.forEach(m => {
+        moves.forEach((m) => {
           const msq = document.querySelector(`.chess-square[data-sq="${m.to}"]`);
           if (msq) msq.classList.add('sq-valid');
         });
       }
       checkGameOver();
     }
-    
+
     function handleSquareClick(sq) {
       if (!chessGame || !isMyTurn || pendingPromotion) return;
-      
+
       if (selectedSquare) {
         const moves = chessGame.moves({ square: selectedSquare, verbose: true });
-        const possibleMoves = moves.filter(m => m.to === sq);
-        
+        const possibleMoves = moves.filter((m) => m.to === sq);
+
         if (possibleMoves.length > 0) {
           if (possibleMoves[0].promotion) {
             pendingPromotion = { from: selectedSquare, to: sq };
             document.getElementById('promotion-modal').classList.remove('hidden');
             return;
           }
-          
+
           executeMove(possibleMoves[0].san);
         } else {
           const piece = chessGame.get(sq);
@@ -2268,11 +2410,11 @@
       selectedSquare = null;
       updateBoard();
       isMyTurn = false;
-      
+
       if (gameMode === 'bot') {
         document.getElementById('opponent-status').textContent = 'Thinking...';
         document.getElementById('opponent-status').classList.remove('hidden');
-        setTimeout(makeBotMove, 50); 
+        setTimeout(makeBotMove, 50);
       } else if (gameMode === 'online') {
         syncOnlineMove(chessGame.fen());
       }
@@ -2290,14 +2432,13 @@
       executeMove(move);
     };
 
-    window.cancelPromotion = function(e) {
+    window.cancelPromotion = function() {
       pendingPromotion = null;
       selectedSquare = null;
       document.getElementById('promotion-modal').classList.add('hidden');
       updateBoard();
     };
-    
-    // Web Worker for Chess Bot (Prevents UI freezing on higher Elos)
+
     let botWorker = null;
     const chessWorkerCode = `
       importScripts('https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js');
@@ -2431,12 +2572,12 @@
       isMyTurn = true;
       document.getElementById('opponent-status').classList.add('hidden');
     }
-    
+
     try {
       const chessWorkerBlob = new Blob([chessWorkerCode], { type: 'application/javascript' });
       const chessWorkerUrl = URL.createObjectURL(chessWorkerBlob);
       botWorker = new Worker(chessWorkerUrl);
-      
+
       botWorker.onmessage = function(e) {
         const bestMove = e.data;
         if (bestMove && chessGame && !chessGame.game_over()) {
@@ -2455,24 +2596,24 @@
     } catch (err) {
       console.warn("Could not initialize Web Worker for Chess:", err);
     }
-    
+
     function makeBotMove() {
       if (!chessGame || chessGame.game_over()) return;
-      
+
       let depth = 1;
       if (botElo >= 2000) depth = 4;
       else if (botElo >= 1600) depth = 3;
       else if (botElo >= 1200) depth = 2;
       else if (botElo >= 800) depth = 1;
-      else depth = 0; 
-      
+      else depth = 0;
+
       if (botWorker) {
         botWorker.postMessage({ fen: chessGame.fen(), depth: depth });
       } else {
         playFallbackBotMove();
       }
     }
-    
+
     window.startBotGame = function() {
       if (!window.appState.currentAccount) return showToast("Please sign in to play!");
       if (typeof Chess === 'undefined') return showToast("Chess engine loading...");
@@ -2481,23 +2622,23 @@
       playerColor = 'w';
       isMyTurn = true;
       chessGame = new Chess();
-      
+
       document.getElementById('chess-lobby').classList.add('hidden');
       document.getElementById('chess-game-area').classList.remove('hidden');
       document.getElementById('game-over-msg').classList.add('hidden');
-      
+
       document.getElementById('opponent-name').textContent = `Bot (${botElo})`;
       document.getElementById('opponent-avatar').src = `https://api.dicebear.com/7.x/bottts/svg?seed=Elo${botElo}`;
       document.getElementById('opponent-status').classList.add('hidden');
-      
+
       const acc = window.appState.currentAccount;
       document.getElementById('player-name').textContent = acc.name;
       document.getElementById('player-avatar').src = acc.avatarUrl;
-      
+
       initChessboard();
       updateBoard();
-    }
-    
+    };
+
     window.resignGame = function() {
       if (chessGame) {
         document.getElementById('game-over-msg').textContent = "You resigned.";
@@ -2505,8 +2646,8 @@
         chessGame = null;
         if (gameMode === 'online') endOnlineGame('resigned');
       }
-    }
-    
+    };
+
     window.leaveGame = function() {
       document.getElementById('chess-game-area').classList.add('hidden');
       document.getElementById('chess-lobby').classList.remove('hidden');
@@ -2515,8 +2656,8 @@
       if (document.getElementById('promotion-modal')) document.getElementById('promotion-modal').classList.add('hidden');
       if (gameMode === 'online' && onlineGameId) endOnlineGame('left');
       onlineGameId = null;
-    }
-    
+    };
+
     function checkGameOver() {
       if (!chessGame) return;
       if (chessGame.game_over()) {
@@ -2524,17 +2665,17 @@
         if (chessGame.in_checkmate()) msg = 'Checkmate!';
         else if (chessGame.in_draw()) msg = 'Draw.';
         else if (chessGame.in_stalemate()) msg = 'Stalemate.';
-        
+
         document.getElementById('game-over-msg').textContent = msg;
         document.getElementById('game-over-msg').classList.remove('hidden');
         if (gameMode === 'online') endOnlineGame('finished');
       }
     }
-    
+
     window.createChallenge = async function() {
       const acc = window.appState.currentAccount;
       if (!acc) return showToast("Sign in first!");
-      
+
       const challengeId = 'chal_' + Date.now();
       const chalData = {
         id: challengeId,
@@ -2544,7 +2685,7 @@
         status: 'open',
         createdAt: Date.now()
       };
-      
+
       if (firebaseReady && db && firestoreApi) {
         await firestoreApi.setDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_challenges', challengeId), chalData);
       } else if (pulseNet) {
@@ -2552,32 +2693,32 @@
       }
       showToast("Challenge created! Waiting for opponent...");
       listenToMyChallenge(challengeId);
-    }
-    
+    };
+
     function listenToMyChallenge(chalId) {
-       if (firebaseReady && db && firestoreApi) {
-         const unsub = firestoreApi.onSnapshot(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_challenges', chalId), (docSnap) => {
-            const data = docSnap.data();
-            if (data && data.status === 'accepted' && data.gameId) {
-               unsub();
-               joinOnlineGame(data.gameId, 'w', data.guestName, data.guestAvatar);
-            }
-         });
-       } else if (pulseNet) {
-         pulseNet.get('chess_challenges').get(chalId).on((data) => {
-            if (data && data.status === 'accepted' && data.gameId) {
-               joinOnlineGame(data.gameId, 'w', data.guestName, data.guestAvatar);
-               pulseNet.get('chess_challenges').get(chalId).off();
-            }
-         });
-       }
+      if (firebaseReady && db && firestoreApi) {
+        const unsub = firestoreApi.onSnapshot(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_challenges', chalId), (docSnap) => {
+          const data = docSnap.data();
+          if (data && data.status === 'accepted' && data.gameId) {
+            unsub();
+            joinOnlineGame(data.gameId, 'w', data.guestName, data.guestAvatar);
+          }
+        });
+      } else if (pulseNet) {
+        pulseNet.get('chess_challenges').get(chalId).on((data) => {
+          if (data && data.status === 'accepted' && data.gameId) {
+            joinOnlineGame(data.gameId, 'w', data.guestName, data.guestAvatar);
+            pulseNet.get('chess_challenges').get(chalId).off();
+          }
+        });
+      }
     }
-    
+
     window.acceptChallenge = async function(chalId, hostId, hostName, hostAvatar) {
       const acc = window.appState.currentAccount;
       if (!acc) return showToast("Sign in first!");
       if (typeof Chess === 'undefined') return showToast("Chess engine loading...");
-      
+
       const gameId = 'game_' + Date.now();
       const gameData = {
         id: gameId,
@@ -2586,7 +2727,7 @@
         fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
         status: 'active'
       };
-      
+
       if (firebaseReady && db && firestoreApi) {
         await firestoreApi.setDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_games', gameId), gameData);
         await firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_challenges', chalId), {
@@ -2606,40 +2747,40 @@
           guestAvatar: acc.avatarUrl
         });
       }
-      
+
       joinOnlineGame(gameId, 'b', hostName, hostAvatar);
-    }
-    
+    };
+
     function joinOnlineGame(gameId, color, oppName, oppAvatar) {
       gameMode = 'online';
       onlineGameId = gameId;
       playerColor = color;
       chessGame = new Chess();
       isMyTurn = color === 'w';
-      
+
       document.getElementById('chess-lobby').classList.add('hidden');
       document.getElementById('chess-game-area').classList.remove('hidden');
       document.getElementById('game-over-msg').classList.add('hidden');
-      
+
       document.getElementById('opponent-name').textContent = oppName;
       document.getElementById('opponent-avatar').src = oppAvatar;
       document.getElementById('opponent-status').classList.add('hidden');
-      
+
       const acc = window.appState.currentAccount;
       document.getElementById('player-name').textContent = acc.name;
       document.getElementById('player-avatar').src = acc.avatarUrl;
-      
+
       initChessboard();
       updateBoard();
       listenToGameMoves();
     }
-    
+
     function listenToGameMoves() {
       if (activeGameUnsub) {
         if (typeof activeGameUnsub === 'function') activeGameUnsub();
         else if (pulseNet && onlineGameId) pulseNet.get('chess_games').get(onlineGameId).off();
       }
-      
+
       if (firebaseReady && db && firestoreApi) {
         activeGameUnsub = firestoreApi.onSnapshot(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_games', onlineGameId), (docSnap) => {
           const data = docSnap.data();
@@ -2648,28 +2789,28 @@
             isMyTurn = chessGame.turn() === playerColor;
             updateBoard();
             if (data.status !== 'active') {
-               document.getElementById('game-over-msg').textContent = "Game ended.";
-               document.getElementById('game-over-msg').classList.remove('hidden');
-               chessGame = null;
+              document.getElementById('game-over-msg').textContent = "Game ended.";
+              document.getElementById('game-over-msg').classList.remove('hidden');
+              chessGame = null;
             }
           }
         });
       } else if (pulseNet) {
-         pulseNet.get('chess_games').get(onlineGameId).on((data) => {
-           if (data && data.fen && chessGame) {
-             chessGame.load(data.fen);
-             isMyTurn = chessGame.turn() === playerColor;
-             updateBoard();
-             if (data.status !== 'active') {
-               document.getElementById('game-over-msg').textContent = "Game ended.";
-               document.getElementById('game-over-msg').classList.remove('hidden');
-               chessGame = null;
-             }
-           }
-         });
+        pulseNet.get('chess_games').get(onlineGameId).on((data) => {
+          if (data && data.fen && chessGame) {
+            chessGame.load(data.fen);
+            isMyTurn = chessGame.turn() === playerColor;
+            updateBoard();
+            if (data.status !== 'active') {
+              document.getElementById('game-over-msg').textContent = "Game ended.";
+              document.getElementById('game-over-msg').classList.remove('hidden');
+              chessGame = null;
+            }
+          }
+        });
       }
     }
-    
+
     function syncOnlineMove(fen) {
       if (!onlineGameId) return;
       if (firebaseReady && db && firestoreApi) {
@@ -2678,7 +2819,7 @@
         pulseNet.get('chess_games').get(onlineGameId).put({ fen });
       }
     }
-    
+
     function endOnlineGame(status) {
       if (!onlineGameId) return;
       if (firebaseReady && db && firestoreApi) {
@@ -2689,22 +2830,22 @@
       if (typeof activeGameUnsub === 'function') activeGameUnsub();
       activeGameUnsub = null;
     }
-    
+
     window.listenToChallenges = function() {
-       if (challengesUnsub) return;
-       const listEl = document.getElementById('challenges-list');
-       if (!listEl) return;
-       
-       let challenges = {};
-       
-       function renderChallenges() {
-         const acc = window.appState.currentAccount;
-         const chals = Object.values(challenges).filter(c => c.status === 'open' && (acc ? c.hostId !== acc.accountId : true));
-         if (chals.length === 0) {
-           listEl.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400">No open challenges right now. Create one!</p>`;
-           return;
-         }
-         listEl.innerHTML = chals.map(c => `
+      if (challengesUnsub) return;
+      const listEl = document.getElementById('challenges-list');
+      if (!listEl) return;
+
+      let challenges = {};
+
+      function renderChallenges() {
+        const acc = window.appState.currentAccount;
+        const chals = Object.values(challenges).filter((c) => c.status === 'open' && (acc ? c.hostId !== acc.accountId : true));
+        if (chals.length === 0) {
+          listEl.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400">No open challenges right now. Create one!</p>`;
+          return;
+        }
+        listEl.innerHTML = chals.map((c) => `
            <div class="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm animate-post-in">
              <div class="flex items-center gap-2.5">
                <img src="${c.hostAvatar}" class="w-9 h-9 rounded-full bg-slate-200 object-cover ring-2 ring-pulse-500/20" />
@@ -2713,24 +2854,24 @@
              <button onclick="acceptChallenge('${c.id}', '${c.hostId}', '${escapeHtml(c.hostName)}', '${c.hostAvatar}')" class="px-4 py-1.5 rounded-lg bg-pulse-600 hover:bg-pulse-700 text-white text-xs font-bold transition-all shadow-sm">Accept</button>
            </div>
          `).join('');
-       }
-       
-       if (firebaseReady && db && firestoreApi) {
-         challengesUnsub = firestoreApi.onSnapshot(firestoreApi.collection(db, 'artifacts', appId, 'public', 'data', 'chess_challenges'), (snap) => {
-            challenges = {};
-            snap.forEach(doc => { challenges[doc.id] = doc.data(); });
+      }
+
+      if (firebaseReady && db && firestoreApi) {
+        challengesUnsub = firestoreApi.onSnapshot(firestoreApi.collection(db, 'artifacts', appId, 'public', 'data', 'chess_challenges'), (snap) => {
+          challenges = {};
+          snap.forEach((doc) => { challenges[doc.id] = doc.data(); });
+          renderChallenges();
+        });
+      } else if (pulseNet) {
+        challengesUnsub = true;
+        pulseNet.get('chess_challenges').map().on((data, id) => {
+          if (data) {
+            challenges[id] = data;
             renderChallenges();
-         });
-       } else if (pulseNet) {
-         challengesUnsub = true;
-         pulseNet.get('chess_challenges').map().on((data, id) => {
-            if (data) {
-              challenges[id] = data;
-              renderChallenges();
-            }
-         });
-       }
-    }
+          }
+        });
+      }
+    };
 
     // ==================== ONLINE SYNC ENGINE (FIREBASE + P2P RELAY) ====================
     async function initOnlineSync() {
@@ -2774,10 +2915,10 @@
             renderMembersList();
 
             if (window.appState.currentAccount && window.appState.currentAccount.accountId === cleanAcc.accountId) {
-               if (checkBanStatus(cleanAcc)) {
-                  triggerSignOut();
-                  showToast("Your account has been banned.");
-               }
+              if (checkBanStatus(cleanAcc)) {
+                triggerSignOut();
+                showToast("Your account has been banned.");
+              }
             }
           });
 
@@ -2795,7 +2936,7 @@
             let reports = [];
             try { likes = data.likesJson ? JSON.parse(data.likesJson) : []; } catch (e) {}
             try { comments = data.commentsJson ? JSON.parse(data.commentsJson) : []; } catch (e) {}
-            try { if(data.pollJson) poll = JSON.parse(data.pollJson); } catch (e) {}
+            try { if (data.pollJson) poll = JSON.parse(data.pollJson); } catch (e) {}
             try { reports = data.reportsJson ? JSON.parse(data.reportsJson) : []; } catch (e) {}
 
             const cleanPost = {
@@ -2873,8 +3014,8 @@
                 renderMembersList();
               }
               if (activeUserBanned) {
-                 triggerSignOut();
-                 showToast("Your account has been banned.");
+                triggerSignOut();
+                showToast("Your account has been banned.");
               }
             });
 
@@ -2888,14 +3029,14 @@
               updateAuthUI();
               if (window.appState.activeTab !== 'chess') renderFeed();
             });
-            
+
             if (window.appState.activeTab === 'chess') listenToChallenges();
           });
         } catch (err) {
           console.warn('Running in standalone P2P/local mode:', err);
         }
       }
-      
+
       if (typeof window.Gun !== 'undefined' && window.appState.activeTab === 'chess') {
         listenToChallenges();
       }
