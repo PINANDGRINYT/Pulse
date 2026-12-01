@@ -268,7 +268,12 @@
         <div id="user-profile-pill" onclick="switchTab('profile')" class="flex items-center justify-center xl:justify-start gap-3 p-2.5 rounded-2xl hover:bg-slate-200/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors">
           <img id="sidebar-user-avatar" src="https://placehold.co/100x100/6366f1/ffffff?text=U" alt="User" class="w-10 h-10 rounded-full object-cover ring-2 ring-pulse-500/30 shrink-0 bg-white" />
           <div class="hidden xl:block min-w-0 flex-1">
-            <p id="sidebar-user-name" class="text-sm font-bold truncate">User</p>
+            <div class="flex items-center gap-1.5">
+              <p id="sidebar-user-name" class="text-sm font-bold truncate">User</p>
+              <span id="sidebar-owner-badge" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
+                <i class="fa-solid fa-crown text-[9px]"></i> Owner
+              </span>
+            </div>
             <p id="sidebar-user-handle" class="text-xs text-slate-500 dark:text-slate-400 truncate">View profile</p>
           </div>
           <i class="hidden xl:inline fa-solid fa-chevron-right text-slate-400 text-xs"></i>
@@ -339,9 +344,12 @@
           </div>
 
           <div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <h2 id="profile-banner-name" class="text-xl font-extrabold">User</h2>
               <i class="fa-solid fa-circle-check text-pulse-500 text-sm"></i>
+              <span id="profile-owner-badge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm">
+                <i class="fa-solid fa-crown text-[10px]"></i> Owner
+              </span>
             </div>
             <p id="profile-banner-handle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">@user</p>
             <p id="profile-banner-email" class="text-xs text-slate-400 mt-0.5">user@example.com</p>
@@ -526,264 +534,120 @@
   </div>
 
   <!-- ==================== REAL-TIME SYNC & APP LOGIC ==================== -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    // Detect whether we are inside the preview sandbox or live on GitHub Pages
+  <script>
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'pulse-pinandgrinyt-live-v1';
-    let app = null;
-    let auth = null;
-    let db = null;
+    const OWNER_EMAIL = 'chhar33@icstudents.org';
+
     let firebaseReady = false;
+    let db = null;
+    let firestoreApi = null;
     let pulseNet = null;
 
-    try {
-      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-        const activeConfig = JSON.parse(__firebase_config);
-        app = initializeApp(activeConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        firebaseReady = true;
-      }
-    } catch (e) {
-      console.warn("Using keyless P2P online sync:", e);
-    }
-
-    // Initialize Keyless Gun.js P2P Relay Network for GitHub Pages (No Google/Firebase account needed!)
-    if (!firebaseReady && typeof Gun !== 'undefined') {
+    // Safely load cached state from localStorage
+    function loadCachedJson(key, fallback) {
       try {
-        const gun = Gun({
-          peers: [
-            'https://gun.ankush.one/gun',
-            'https://relay.peer.ooo/gun',
-            'https://gun-manhattan.herokuapp.com/gun'
-          ]
-        });
-        pulseNet = gun.get('pulse-social-network-' + appId);
-      } catch (err) {
-        console.warn("P2P relay init warning:", err);
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
       }
     }
 
-    // Global State
     window.appState = {
+      currentAccount: loadCachedJson('pulse_account', null),
+      accounts: loadCachedJson('pulse_accounts', []),
+      posts: loadCachedJson('pulse_posts', []),
       firebaseUser: null,
-      currentAccount: JSON.parse(localStorage.getItem('pulse_account')) || null,
-      accounts: JSON.parse(localStorage.getItem('pulse_accounts')) || [],
-      posts: JSON.parse(localStorage.getItem('pulse_posts')) || [],
       activeTab: 'home',
       searchQuery: '',
-      activeTag: null,
-      selectedMood: null,
-      attachedPhoto: null,
-      avatarSeed: 'Pulse' + Math.floor(100 + Math.random() * 900),
-      uploadedAvatarDataUrl: null
+      selectedTag: 'All',
+      selectedMood: '',
+      attachedPhoto: '',
+      signupAvatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Pulse1'
     };
 
     function saveLocal() {
       try {
-        localStorage.setItem('pulse_account', JSON.stringify(window.appState.currentAccount));
+        if (window.appState.currentAccount) {
+          localStorage.setItem('pulse_account', JSON.stringify(window.appState.currentAccount));
+        } else {
+          localStorage.removeItem('pulse_account');
+        }
         localStorage.setItem('pulse_accounts', JSON.stringify(window.appState.accounts));
         localStorage.setItem('pulse_posts', JSON.stringify(window.appState.posts));
       } catch (e) {
-        console.warn("Local cache storage full:", e);
+        console.warn("Local cache storage warning:", e);
       }
     }
 
-    // Set initial preview avatar
-    document.getElementById('signup-avatar-preview').src =
-      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(window.appState.avatarSeed)}`;
+    // ==================== OWNER ROLE HELPERS ====================
+    function isOwnerAccount(emailOrAccount) {
+      if (!emailOrAccount) return false;
+      const email = typeof emailOrAccount === 'string'
+        ? emailOrAccount
+        : emailOrAccount.email;
+      return (email || '').trim().toLowerCase() === OWNER_EMAIL;
+    }
 
-    // Helper to safely parse JSON arrays stored in P2P nodes
-    function safeParseArray(val, fallback = []) {
-      if (Array.isArray(val)) return val;
-      if (typeof val === 'string' && val.trim().startsWith('[')) {
-        try {
-          const parsed = JSON.parse(val);
-          return Array.isArray(parsed) ? parsed : fallback;
-        } catch {
-          return fallback;
+    function isPostByOwner(post) {
+      if (!post) return false;
+      if (isOwnerAccount(post.authorEmail)) return true;
+      const authorAcc = (window.appState.accounts || []).find((a) => a.accountId === post.uid);
+      return isOwnerAccount(authorAcc);
+    }
+
+    function isCommentByOwner(comment) {
+      if (!comment) return false;
+      if (isOwnerAccount(comment.email)) return true;
+      const authorAcc = (window.appState.accounts || []).find((a) => a.accountId === comment.uid);
+      return isOwnerAccount(authorAcc);
+    }
+
+    // ==================== IMAGE RESIZE & SQUARE CROP ====================
+    function processAvatarFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+          reject(new Error('Please select a valid image file.'));
+          return;
         }
-      }
-      return fallback;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const size = 160;
+              const canvas = document.createElement('canvas');
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext('2d');
+              const minSide = Math.min(img.width, img.height);
+              const sx = (img.width - minSide) / 2;
+              const sy = (img.height - minSide) / 2;
+              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+              resolve(canvas.toDataURL('image/jpeg', 0.82));
+            } catch (err) {
+              resolve(e.target.result);
+            }
+          };
+          img.onerror = () => reject(new Error('Could not load selected image.'));
+          img.src = e.target.result;
+        };
+        reader.onerror = () => reject(new Error('Failed to read image file.'));
+        reader.readAsDataURL(file);
+      });
     }
 
-    // ==================== ONLINE SYNC ENGINE (SANDBOX + P2P RELAY) ====================
-    async function initCloudSync() {
-      // 1. Preview Sandbox Firebase Sync
-      if (firebaseReady && auth && db) {
-        try {
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(auth);
-          }
-        } catch (err) {
-          console.warn("Firebase auth warning:", err);
-        }
-
-        onAuthStateChanged(auth, (user) => {
-          window.appState.firebaseUser = user;
-          if (!user) return;
-
-          const accountsCol = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
-          onSnapshot(
-            accountsCol,
-            (snapshot) => {
-              const loadedAccounts = [];
-              snapshot.forEach((docSnap) => {
-                loadedAccounts.push({ docId: docSnap.id, ...docSnap.data() });
-              });
-              loadedAccounts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-              window.appState.accounts = loadedAccounts;
-
-              if (window.appState.currentAccount) {
-                const latest = loadedAccounts.find(
-                  (a) => a.accountId === window.appState.currentAccount.accountId
-                );
-                if (latest) {
-                  window.appState.currentAccount = latest;
-                  updateAuthUI();
-                  updateBookmarkCounter();
-                }
-              }
-              renderRegisteredMembers();
-            },
-            (error) => console.error("Accounts snapshot error:", error)
-          );
-
-          const postsCol = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
-          onSnapshot(
-            postsCol,
-            (snapshot) => {
-              const loadedPosts = [];
-              snapshot.forEach((docSnap) => {
-                loadedPosts.push({ id: docSnap.id, ...docSnap.data() });
-              });
-              loadedPosts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-              window.appState.posts = loadedPosts;
-
-              updateProfilePostCount();
-              renderFeed();
-            },
-            (error) => console.error("Posts snapshot error:", error)
-          );
-        });
-        return;
-      }
-
-      // 2. GitHub Pages Live P2P Relay Sync (Zero Account Needed)
-      if (pulseNet) {
-        pulseNet.get('accounts').map().on((data, key) => {
-          if (!data || !data.accountId || !data.handle) return;
-          const cleanAcc = {
-            docId: key,
-            accountId: data.accountId,
-            name: data.name || 'Member',
-            handle: data.handle,
-            email: data.email || '',
-            passwordHash: data.passwordHash || '',
-            bio: data.bio || 'New member on Pulse.',
-            avatarUrl: data.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(data.accountId)}`,
-            bookmarks: safeParseArray(data.bookmarksJson, []),
-            createdAt: Number(data.createdAt) || Date.now()
-          };
-
-          const idx = window.appState.accounts.findIndex((a) => a.accountId === cleanAcc.accountId);
-          if (idx > -1) {
-            window.appState.accounts[idx] = cleanAcc;
-          } else {
-            window.appState.accounts.push(cleanAcc);
-          }
-          window.appState.accounts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-
-          if (window.appState.currentAccount && window.appState.currentAccount.accountId === cleanAcc.accountId) {
-            window.appState.currentAccount = cleanAcc;
-            updateAuthUI();
-            updateBookmarkCounter();
-          }
-
-          saveLocal();
-          renderRegisteredMembers();
-        });
-
-        pulseNet.get('posts').map().on((data, key) => {
-          if (!data) return;
-          const postId = data.id || key;
-
-          if (data.deleted === true) {
-            window.appState.posts = window.appState.posts.filter((p) => p.id !== postId);
-            saveLocal();
-            updateProfilePostCount();
-            renderFeed();
-            return;
-          }
-
-          if (!data.authorName && !data.content && !data.image) return;
-
-          const cleanPost = {
-            id: postId,
-            uid: data.uid || '',
-            authorName: data.authorName || 'Member',
-            authorHandle: data.authorHandle || '@member',
-            authorAvatar: data.authorAvatar || 'https://placehold.co/100x100/6366f1/ffffff?text=U',
-            createdAt: Number(data.createdAt) || Date.now(),
-            timestamp: data.timestamp || 'Just now',
-            mood: data.mood || null,
-            content: data.content || '',
-            image: data.image || null,
-            likes: safeParseArray(data.likesJson, []),
-            comments: safeParseArray(data.commentsJson, [])
-          };
-
-          const idx = window.appState.posts.findIndex((p) => p.id === postId);
-          if (idx > -1) {
-            window.appState.posts[idx] = cleanPost;
-          } else {
-            window.appState.posts.push(cleanPost);
-          }
-          window.appState.posts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-
-          saveLocal();
-          updateProfilePostCount();
-          renderFeed();
-        });
-      }
-
-      // Restore cached session if user already created an account earlier
-      renderRegisteredMembers();
-      if (window.appState.currentAccount) {
-        enterMainApp();
-      }
-    }
-
-    // Sync across multiple open tabs on the same browser instantly
-    window.addEventListener('storage', (e) => {
-      if (e.key === 'pulse_posts' && e.newValue) {
-        window.appState.posts = JSON.parse(e.newValue);
-        updateProfilePostCount();
-        renderFeed();
-      }
-      if (e.key === 'pulse_accounts' && e.newValue) {
-        window.appState.accounts = JSON.parse(e.newValue);
-        renderRegisteredMembers();
-      }
-    });
-
-    initCloudSync();
-
-    // ==================== AUTH MODAL UI & ACCOUNT HANDLERS ====================
+    // ==================== AUTHENTICATION & ACCOUNTS ====================
     function showAuthError(message) {
       const box = document.getElementById('auth-error-box');
       const text = document.getElementById('auth-error-text');
-      text.textContent = message;
-      box.classList.remove('hidden');
+      if (text) text.textContent = message;
+      if (box) box.classList.remove('hidden');
     }
 
     function hideAuthError() {
-      document.getElementById('auth-error-box').classList.add('hidden');
+      const box = document.getElementById('auth-error-box');
+      if (box) box.classList.add('hidden');
     }
 
     window.switchAuthMode = function(mode) {
@@ -795,21 +659,33 @@
       const title = document.getElementById('auth-modal-title');
       const subtitle = document.getElementById('auth-modal-subtitle');
 
-      if (mode === 'signup') {
-        signupForm.classList.remove('hidden');
-        signinForm.classList.add('hidden');
-        tabSignup.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-pulse-600 dark:text-pulse-400 shadow-sm transition-all';
-        tabSignin.className = 'py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all';
-        title.textContent = 'Create your Pulse account';
-        subtitle.textContent = 'Sign up to post, reply, and connect in real time';
-      } else {
+      const activeClasses = ['bg-white', 'dark:bg-slate-900', 'text-pulse-600', 'dark:text-pulse-400', 'shadow-sm', 'font-bold'];
+      const inactiveClasses = ['text-slate-500', 'dark:text-slate-400', 'font-semibold'];
+
+      if (mode === 'signin') {
         signupForm.classList.add('hidden');
         signinForm.classList.remove('hidden');
-        tabSignin.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-pulse-600 dark:text-pulse-400 shadow-sm transition-all';
-        tabSignup.className = 'py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all';
+        tabSignin.classList.add(...activeClasses);
+        tabSignin.classList.remove(...inactiveClasses);
+        tabSignup.classList.remove(...activeClasses);
+        tabSignup.classList.add(...inactiveClasses);
         title.textContent = 'Welcome back to Pulse';
-        subtitle.textContent = 'Sign in with your username or email';
+        subtitle.textContent = 'Sign in with your username or email to continue';
+      } else {
+        signinForm.classList.add('hidden');
+        signupForm.classList.remove('hidden');
+        tabSignup.classList.add(...activeClasses);
+        tabSignup.classList.remove(...inactiveClasses);
+        tabSignin.classList.remove(...activeClasses);
+        tabSignin.classList.add(...inactiveClasses);
+        title.textContent = 'Create your Pulse account';
+        subtitle.textContent = 'Sign up to post, reply, and connect in real time';
       }
+    };
+
+    window.sanitizeHandleInput = function(input) {
+      if (!input) return;
+      input.value = input.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
     };
 
     window.togglePasswordVisibility = function(inputId, btn) {
@@ -817,89 +693,35 @@
       if (!input) return;
       const isPassword = input.type === 'password';
       input.type = isPassword ? 'text' : 'password';
-      btn.innerHTML = isPassword
-        ? '<i class="fa-regular fa-eye-slash"></i>'
-        : '<i class="fa-regular fa-eye"></i>';
+      if (btn) {
+        btn.innerHTML = isPassword
+          ? '<i class="fa-regular fa-eye-slash"></i>'
+          : '<i class="fa-regular fa-eye"></i>';
+      }
     };
 
-    window.sanitizeHandleInput = function(input) {
-      input.value = input.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    window.randomizeAvatarSeed = function() {
+      const seed = 'Pulse' + Math.floor(Math.random() * 100000);
+      const url = `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
+      window.appState.signupAvatarUrl = url;
+      const preview = document.getElementById('signup-avatar-preview');
+      const status = document.getElementById('signup-avatar-status');
+      if (preview) preview.src = url;
+      if (status) status.textContent = 'Generated avatar selected';
     };
-
-    async function hashPassword(password) {
-      try {
-        if (window.crypto && window.crypto.subtle) {
-          const msgUint8 = new TextEncoder().encode(password);
-          const hashBuffer = await window.crypto.subtle.digest('SHA-256', msgUint8);
-          const hashArray = Array.from(new Uint8Array(hashBuffer));
-          return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-        }
-      } catch (e) {
-        console.warn("SubtleCrypto fallback used:", e);
-      }
-      // Fallback hash for non-HTTPS contexts
-      let hash = 0;
-      for (let i = 0; i < password.length; i++) {
-        hash = (hash << 5) - hash + password.charCodeAt(i);
-        hash |= 0;
-      }
-      return 'fb_' + Math.abs(hash).toString(16);
-    }
-
-    // Resize & center-crop uploaded image so it transfers fast across online relays
-    function processAvatarImageFile(file) {
-      return new Promise((resolve, reject) => {
-        if (!file || !file.type.startsWith('image/')) {
-          reject(new Error('Please select a valid image file (PNG, JPG, or WebP).'));
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            try {
-              const size = 140;
-              const canvas = document.createElement('canvas');
-              canvas.width = size;
-              canvas.height = size;
-              const ctx = canvas.getContext('2d');
-
-              // Center-crop to square
-              const minSide = Math.min(img.width, img.height);
-              const sx = (img.width - minSide) / 2;
-              const sy = (img.height - minSide) / 2;
-
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(0, 0, size, size);
-              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-
-              const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
-              resolve(compressedDataUrl);
-            } catch (err) {
-              reject(new Error('Could not process image.'));
-            }
-          };
-          img.onerror = () => reject(new Error('Failed to load selected image.'));
-          img.src = e.target.result;
-        };
-        reader.onerror = () => reject(new Error('Failed to read image file.'));
-        reader.readAsDataURL(file);
-      });
-    }
 
     window.handleSignupAvatarUpload = async function(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       try {
-        const dataUrl = await processAvatarImageFile(file);
-        window.appState.uploadedAvatarDataUrl = dataUrl;
-        document.getElementById('signup-avatar-preview').src = dataUrl;
-        document.getElementById('signup-avatar-status').textContent = 'Custom photo ready!';
-        showToast('Profile picture selected!');
+        const dataUrl = await processAvatarFile(file);
+        window.appState.signupAvatarUrl = dataUrl;
+        const preview = document.getElementById('signup-avatar-preview');
+        const status = document.getElementById('signup-avatar-status');
+        if (preview) preview.src = dataUrl;
+        if (status) status.textContent = 'Custom photo ready';
       } catch (err) {
-        showAuthError(err.message || 'Could not upload photo.');
-      } finally {
-        event.target.value = '';
+        showAuthError(err.message || 'Could not process profile picture.');
       }
     };
 
@@ -909,154 +731,118 @@
       if (!file || !acc) return;
 
       try {
-        const newAvatarUrl = await processAvatarImageFile(file);
-        acc.avatarUrl = newAvatarUrl;
-        updateAuthUI();
-        saveLocal();
+        const dataUrl = await processAvatarFile(file);
+        acc.avatarUrl = dataUrl;
 
-        // Sync to Firestore or P2P Relay
-        if (firebaseReady && db && acc.docId) {
-          const accRef = doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId);
-          await updateDoc(accRef, { avatarUrl: newAvatarUrl });
-
-          const userPosts = window.appState.posts.filter((p) => p.uid === acc.accountId);
-          await Promise.all(
-            userPosts.map((p) => {
-              const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', p.id);
-              return updateDoc(postRef, { authorAvatar: newAvatarUrl });
-            })
-          );
-        } else {
-          if (pulseNet) {
-            pulseNet.get('accounts').get(acc.accountId).put({ avatarUrl: newAvatarUrl });
-          }
-          window.appState.posts.forEach((p) => {
-            if (p.uid === acc.accountId) {
-              p.authorAvatar = newAvatarUrl;
-              if (pulseNet) {
-                pulseNet.get('posts').get(p.id).put({ authorAvatar: newAvatarUrl });
-              }
-            }
-          });
-          saveLocal();
+        const idx = window.appState.accounts.findIndex((a) => a.accountId === acc.accountId);
+        if (idx !== -1) {
+          window.appState.accounts[idx].avatarUrl = dataUrl;
         }
 
+        window.appState.posts.forEach((p) => {
+          if (p.uid === acc.accountId) {
+            p.authorAvatar = dataUrl;
+          }
+        });
+
+        saveLocal();
+        updateAuthUI();
+        renderMembersList();
         renderFeed();
+
+        if (firebaseReady && db && firestoreApi && acc.docId) {
+          await firestoreApi.updateDoc(
+            firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
+            { avatarUrl: dataUrl }
+          );
+        } else if (pulseNet) {
+          pulseNet.get('accounts').get(acc.accountId).put({ avatarUrl: dataUrl });
+        }
+
         showToast('Profile picture updated!');
       } catch (err) {
-        console.error('Profile avatar upload failed:', err);
-        showToast(err.message || 'Could not update profile picture.');
-      } finally {
-        event.target.value = '';
+        console.error('Avatar upload error:', err);
+        showToast('Could not update profile picture.');
       }
     };
 
-    window.randomizeAvatarSeed = function() {
-      window.appState.uploadedAvatarDataUrl = null;
-      window.appState.avatarSeed = 'Pulse' + Math.floor(1000 + Math.random() * 9000);
-      document.getElementById('signup-avatar-preview').src =
-        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(window.appState.avatarSeed)}`;
-      document.getElementById('signup-avatar-status').textContent = 'Upload a photo or shuffle';
-    };
+    function encodePassword(pw) {
+      try {
+        return btoa(unescape(encodeURIComponent(pw)));
+      } catch (e) {
+        return pw;
+      }
+    }
 
     window.handleCreateAccount = async function(event) {
       event.preventDefault();
       hideAuthError();
 
       const name = document.getElementById('signup-name').value.trim();
-      const rawHandle = document.getElementById('signup-handle').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+      const rawHandle = document.getElementById('signup-handle').value.trim().toLowerCase().replace(/^@+/, '');
       const email = document.getElementById('signup-email').value.trim().toLowerCase();
       const password = document.getElementById('signup-password').value;
       const bio = document.getElementById('signup-bio').value.trim() || 'New member on Pulse.';
 
       if (!name || !rawHandle || !email || password.length < 4) {
-        showAuthError('Please fill in all required fields (password min 4 characters).');
+        showAuthError('Please fill out all required fields (password min 4 characters).');
         return;
       }
 
       const handle = '@' + rawHandle;
-
-      // Check for duplicate handle or email
-      const handleTaken = window.appState.accounts.some(
-        (a) => (a.handle || '').toLowerCase() === handle
-      );
-      if (handleTaken) {
-        showAuthError(`Username ${handle} is already taken. Try another one!`);
+      const existingHandle = window.appState.accounts.find((a) => (a.handle || '').toLowerCase() === handle);
+      if (existingHandle) {
+        showAuthError(`The username ${handle} is already taken. Try another one!`);
         return;
       }
 
-      const emailTaken = window.appState.accounts.some(
-        (a) => (a.email || '').toLowerCase() === email
-      );
-      if (emailTaken) {
-        showAuthError('An account with this email already exists. Try signing in!');
+      const existingEmail = window.appState.accounts.find((a) => (a.email || '').toLowerCase() === email);
+      if (existingEmail) {
+        showAuthError('An account with that email already exists. Switch to Sign In!');
         return;
       }
 
-      const submitBtn = document.getElementById('signup-submit-btn');
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Creating Account...</span>';
+      const accountId = 'acc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const newAccount = {
+        accountId,
+        name,
+        handle,
+        email,
+        role: email === OWNER_EMAIL ? 'owner' : 'member',
+        passwordHash: encodePassword(password),
+        bio,
+        avatarUrl: window.appState.signupAvatarUrl,
+        bookmarks: [],
+        createdAt: Date.now()
+      };
 
-      try {
-        const passwordHash = await hashPassword(password);
-        const accountId = 'acc_' + crypto.randomUUID();
-        const avatarUrl =
-          window.appState.uploadedAvatarDataUrl ||
-          `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(window.appState.avatarSeed)}`;
+      window.appState.accounts.unshift(newAccount);
+      window.appState.currentAccount = newAccount;
+      saveLocal();
 
-        const newAccount = {
-          accountId,
-          name,
-          handle,
-          email,
-          passwordHash,
-          bio,
-          avatarUrl,
-          bookmarks: [],
-          createdAt: Date.now()
-        };
-
-        if (firebaseReady && db && window.appState.firebaseUser) {
-          const accountsCol = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
-          const docRef = await addDoc(accountsCol, newAccount);
+      if (firebaseReady && db && firestoreApi) {
+        try {
+          const docRef = await firestoreApi.addDoc(
+            firestoreApi.collection(db, 'artifacts', appId, 'public', 'data', 'accounts'),
+            newAccount
+          );
           newAccount.docId = docRef.id;
-        } else {
-          newAccount.docId = accountId;
-          window.appState.accounts.unshift(newAccount);
-          if (pulseNet) {
-            pulseNet.get('accounts').get(accountId).put({
-              accountId: newAccount.accountId,
-              name: newAccount.name,
-              handle: newAccount.handle,
-              email: newAccount.email,
-              passwordHash: newAccount.passwordHash,
-              bio: newAccount.bio,
-              avatarUrl: newAccount.avatarUrl,
-              bookmarksJson: JSON.stringify([]),
-              createdAt: newAccount.createdAt
-            });
-          }
           saveLocal();
-          renderRegisteredMembers();
+        } catch (err) {
+          console.warn('Firestore account save warning:', err);
         }
-
-        window.appState.currentAccount = newAccount;
-        saveLocal();
-        window.appState.uploadedAvatarDataUrl = null;
-        document.getElementById('signup-form').reset();
-        document.getElementById('signup-avatar-status').textContent = 'Upload a photo or shuffle';
-        enterMainApp();
-        showToast(`Account created! Welcome, ${name}`);
-      } catch (err) {
-        console.error('Create account error:', err);
-        showAuthError('Could not create account right now. Please try again.');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i><span>Create Account</span>';
+      } else if (pulseNet) {
+        pulseNet.get('accounts').get(accountId).put({
+          ...newAccount,
+          bookmarksJson: JSON.stringify([])
+        });
       }
+
+      enterMainApp();
+      showToast(email === OWNER_EMAIL ? `Welcome, Owner ${name}!` : `Welcome to Pulse, ${name}!`);
     };
 
-    window.handleSignIn = async function(event) {
+    window.handleSignIn = function(event) {
       event.preventDefault();
       hideAuthError();
 
@@ -1064,65 +850,69 @@
       const password = document.getElementById('signin-password').value;
 
       if (!identifier || !password) {
-        showAuthError('Please enter your username/email and password.');
+        showAuthError('Enter your username or email and password.');
         return;
       }
 
-      const submitBtn = document.getElementById('signin-submit-btn');
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Signing In...</span>';
+      const normalizedHandle = identifier.startsWith('@') ? identifier : '@' + identifier;
+      const matched = window.appState.accounts.find((a) =>
+        (a.email || '').toLowerCase() === identifier ||
+        (a.handle || '').toLowerCase() === normalizedHandle
+      );
 
-      try {
-        const passwordHash = await hashPassword(password);
-        const normalizedHandle = identifier.startsWith('@') ? identifier : '@' + identifier;
-
-        const matchedAccount = window.appState.accounts.find((acc) => {
-          const accEmail = (acc.email || '').toLowerCase();
-          const accHandle = (acc.handle || '').toLowerCase();
-          return (accEmail === identifier || accHandle === normalizedHandle) && acc.passwordHash === passwordHash;
-        });
-
-        if (!matchedAccount) {
-          showAuthError('Invalid username/email or password.');
-          return;
-        }
-
-        window.appState.currentAccount = matchedAccount;
-        saveLocal();
-        document.getElementById('signin-form').reset();
-        enterMainApp();
-        showToast(`Welcome back, ${matchedAccount.name}!`);
-      } catch (err) {
-        console.error('Sign in error:', err);
-        showAuthError('Sign in failed. Please try again.');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i><span>Sign In to Pulse</span>';
+      if (!matched) {
+        showAuthError('No account found with that username or email. Create one first!');
+        return;
       }
-    };
 
-    function enterMainApp() {
-      document.getElementById('auth-modal').classList.add('hidden');
-      document.getElementById('main-app-container').classList.remove('hidden');
-      updateAuthUI();
-      updateBookmarkCounter();
-      updateProfilePostCount();
-      window.switchTab('home');
-    }
+      const encoded = encodePassword(password);
+      if (matched.passwordHash !== encoded && matched.passwordHash !== password) {
+        showAuthError('Incorrect password. Please try again.');
+        return;
+      }
+
+      if (isOwnerAccount(matched)) {
+        matched.role = 'owner';
+      }
+
+      window.appState.currentAccount = matched;
+      saveLocal();
+      enterMainApp();
+      showToast(isOwnerAccount(matched) ? `Signed in as Owner (${matched.name})` : `Welcome back, ${matched.name}!`);
+    };
 
     window.triggerSignOut = function() {
       window.appState.currentAccount = null;
       saveLocal();
       document.getElementById('main-app-container').classList.add('hidden');
       document.getElementById('auth-modal').classList.remove('hidden');
-      window.switchAuthMode('signin');
+      const signinForm = document.getElementById('signin-form');
+      if (signinForm) signinForm.reset();
+      switchAuthMode('signin');
       showToast('Signed out');
     };
+
+    function enterMainApp() {
+      const acc = window.appState.currentAccount;
+      if (!acc) return;
+
+      if (isOwnerAccount(acc)) {
+        acc.role = 'owner';
+      }
+
+      document.getElementById('auth-modal').classList.add('hidden');
+      document.getElementById('main-app-container').classList.remove('hidden');
+      updateAuthUI();
+      updateBookmarkPill();
+      renderMembersList();
+      switchTab('home');
+    }
 
     function updateAuthUI() {
       const acc = window.appState.currentAccount;
       if (!acc) return;
 
+      const ownerStatus = isOwnerAccount(acc);
       document.getElementById('sidebar-user-avatar').src = acc.avatarUrl;
       document.getElementById('sidebar-user-name').textContent = acc.name;
       document.getElementById('sidebar-user-handle').textContent = acc.handle;
@@ -1133,21 +923,112 @@
       document.getElementById('profile-banner-handle').textContent = acc.handle;
       document.getElementById('profile-banner-email').textContent = acc.email;
       document.getElementById('profile-banner-bio').textContent = acc.bio || 'New member on Pulse.';
+
+      const sidebarOwnerBadge = document.getElementById('sidebar-owner-badge');
+      const profileOwnerBadge = document.getElementById('profile-owner-badge');
+      if (sidebarOwnerBadge) sidebarOwnerBadge.classList.toggle('hidden', !ownerStatus);
+      if (profileOwnerBadge) profileOwnerBadge.classList.toggle('hidden', !ownerStatus);
+
+      const userPostCount = (window.appState.posts || []).filter((p) => p.uid === acc.accountId).length;
+      const postCountEl = document.getElementById('profile-post-count');
+      if (postCountEl) postCountEl.textContent = userPostCount;
     }
+
+    function renderMembersList() {
+      const container = document.getElementById('registered-members-list');
+      const badge = document.getElementById('member-count-badge');
+      const accounts = window.appState.accounts || [];
+
+      if (badge) badge.textContent = `${accounts.length} online`;
+      if (!container) return;
+
+      if (accounts.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400 px-1">No accounts registered yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = accounts.slice(0, 6).map((acc) => {
+        const isAccOwner = isOwnerAccount(acc);
+        return `
+        <div class="flex items-center gap-2.5 p-1.5 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors">
+          <img src="${acc.avatarUrl}" alt="${escapeHtml(acc.name)}" class="w-9 h-9 rounded-full object-cover bg-white ring-1 ${isAccOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-700'} shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <p class="text-xs font-bold truncate">${escapeHtml(acc.name)}</p>
+              ${isAccOwner ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0"><i class="fa-solid fa-crown text-[8px]"></i> Owner</span>` : ''}
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(acc.handle)}</p>
+          </div>
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+        </div>
+      `;
+      }).join('');
+    }
+
+    // ==================== NAVIGATION, SEARCH, FILTERS & PROFILE ====================
+    window.switchTab = function(tab) {
+      window.appState.activeTab = tab;
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('bg-pulse-50', isActive);
+        btn.classList.toggle('dark:bg-pulse-950/60', isActive);
+        btn.classList.toggle('text-pulse-600', isActive);
+        btn.classList.toggle('dark:text-pulse-400', isActive);
+        btn.classList.toggle('font-bold', isActive);
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('text-pulse-600', isActive);
+        btn.classList.toggle('dark:text-pulse-400', isActive);
+        btn.classList.toggle('text-slate-500', !isActive);
+      });
+
+      const profileBanner = document.getElementById('profile-banner-section');
+      const exploreHeader = document.getElementById('explore-header-section');
+      const composerSection = document.getElementById('composer-section');
+      const headerTitle = document.getElementById('header-title');
+      const headerSubtitle = document.getElementById('header-subtitle');
+
+      profileBanner.classList.toggle('hidden', tab !== 'profile');
+      exploreHeader.classList.toggle('hidden', tab !== 'explore');
+      composerSection.classList.toggle('hidden', tab === 'bookmarks' || tab === 'explore');
+
+      const titles = {
+        home: ['Home Feed', 'Live global stream of online pulses'],
+        explore: ['Explore', 'Discover topics, hashtags, and members'],
+        bookmarks: ['Bookmarks', 'Your saved pulses for quick access'],
+        profile: ['Your Profile', 'Manage your bio, avatar, and pulses']
+      };
+      const [t, s] = titles[tab] || titles.home;
+      headerTitle.textContent = t;
+      headerSubtitle.textContent = s;
+
+      updateAuthUI();
+      renderFeed();
+    };
+
+    window.focusComposer = function() {
+      if (window.appState.activeTab !== 'home' && window.appState.activeTab !== 'profile') {
+        switchTab('home');
+      }
+      const input = document.getElementById('post-input');
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        input.focus();
+      }
+    };
 
     window.toggleEditBioBox = function() {
       const box = document.getElementById('edit-bio-box');
       const input = document.getElementById('edit-bio-input');
-      const acc = window.appState.currentAccount;
-      if (!box || !acc) return;
-
-      const isHidden = box.classList.contains('hidden');
-      if (isHidden) {
-        input.value = acc.bio || '';
-        box.classList.remove('hidden');
+      if (!box) return;
+      const opening = box.classList.contains('hidden');
+      box.classList.toggle('hidden');
+      if (opening && input && window.appState.currentAccount) {
+        input.value = window.appState.currentAccount.bio || '';
         input.focus();
-      } else {
-        box.classList.add('hidden');
       }
     };
 
@@ -1158,49 +1039,103 @@
 
       const newBio = input.value.trim() || 'New member on Pulse.';
       acc.bio = newBio;
+
+      const idx = window.appState.accounts.findIndex((a) => a.accountId === acc.accountId);
+      if (idx !== -1) {
+        window.appState.accounts[idx].bio = newBio;
+      }
+
       saveLocal();
       updateAuthUI();
       document.getElementById('edit-bio-box').classList.add('hidden');
 
-      if (firebaseReady && db && acc.docId) {
+      if (firebaseReady && db && firestoreApi && acc.docId) {
         try {
-          const accRef = doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId);
-          await updateDoc(accRef, { bio: newBio });
+          await firestoreApi.updateDoc(
+            firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId),
+            { bio: newBio }
+          );
         } catch (err) {
-          console.error('Error saving bio:', err);
+          console.warn('Bio sync warning:', err);
         }
       } else if (pulseNet) {
         pulseNet.get('accounts').get(acc.accountId).put({ bio: newBio });
       }
+
       showToast('Bio updated!');
     };
 
-    function renderRegisteredMembers() {
-      const container = document.getElementById('registered-members-list');
-      const badge = document.getElementById('member-count-badge');
-      const accounts = window.appState.accounts || [];
+    window.handleSearch = function(query) {
+      window.appState.searchQuery = (query || '').trim().toLowerCase();
+      renderFeed();
+    };
 
-      if (badge) {
-        badge.textContent = `${accounts.length} online`;
+    window.filterByTag = function(tag) {
+      window.appState.selectedTag = tag;
+      const bar = document.getElementById('active-filter-bar');
+      const label = document.getElementById('active-filter-tag');
+      if (tag && tag !== 'All') {
+        if (label) label.textContent = tag;
+        if (bar) bar.classList.remove('hidden');
+      } else {
+        if (bar) bar.classList.add('hidden');
       }
+      renderFeed();
+    };
 
-      if (!container) return;
-      if (accounts.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-500 dark:text-slate-400 px-1">No accounts registered yet.</p>';
-        return;
-      }
+    window.clearTagFilter = function() {
+      window.appState.selectedTag = 'All';
+      const bar = document.getElementById('active-filter-bar');
+      if (bar) bar.classList.add('hidden');
+      renderFeed();
+    };
 
-      container.innerHTML = accounts.slice(0, 6).map((acc) => `
-        <div class="flex items-center gap-2.5 p-1.5 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors">
-          <img src="${acc.avatarUrl}" alt="${escapeHtml(acc.name)}" class="w-9 h-9 rounded-full object-cover bg-white ring-1 ring-slate-200 dark:ring-slate-700 shrink-0" />
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-bold truncate">${escapeHtml(acc.name)}</p>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(acc.handle)}</p>
-          </div>
-          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-        </div>
-      `).join('');
-    }
+    // ==================== COMPOSER CONTROLS ====================
+    window.updateCharCount = function() {
+      const input = document.getElementById('post-input');
+      const counter = document.getElementById('char-counter');
+      if (!input || !counter) return;
+      const len = input.value.length;
+      counter.textContent = `${len}/280`;
+      counter.classList.toggle('text-rose-500', len > 250);
+    };
+
+    window.toggleDrawer = function(drawerId) {
+      const drawers = ['sample-photo-drawer', 'mood-drawer'];
+      drawers.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (id === drawerId) {
+          el.classList.toggle('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+    };
+
+    window.selectMood = function(mood) {
+      window.appState.selectedMood = mood;
+      document.getElementById('selected-mood-text').textContent = mood;
+      document.getElementById('selected-mood-badge').classList.remove('hidden');
+      document.getElementById('mood-drawer').classList.add('hidden');
+    };
+
+    window.clearMood = function() {
+      window.appState.selectedMood = '';
+      document.getElementById('selected-mood-badge').classList.add('hidden');
+    };
+
+    window.attachSamplePhoto = function(url) {
+      window.appState.attachedPhoto = url;
+      document.getElementById('composer-photo-img').src = url;
+      document.getElementById('composer-photo-preview').classList.remove('hidden');
+      document.getElementById('sample-photo-drawer').classList.add('hidden');
+    };
+
+    window.removeAttachedPhoto = function() {
+      window.appState.attachedPhoto = '';
+      document.getElementById('composer-photo-preview').classList.add('hidden');
+    };
 
     // ==================== POSTS, LIKES, COMMENTS & BOOKMARKS ====================
     window.publishPost = async function() {
@@ -1215,8 +1150,11 @@
         return;
       }
 
+      const postId = 'post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       const newPostData = {
+        id: postId,
         uid: acc.accountId,
+        authorEmail: acc.email,
         authorName: acc.name,
         authorHandle: acc.handle,
         authorAvatar: acc.avatarUrl,
@@ -1229,111 +1167,79 @@
         comments: []
       };
 
-      try {
-        if (firebaseReady && db && window.appState.firebaseUser) {
-          const postsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
-          await addDoc(postsColRef, newPostData);
-        } else {
-          const postId = 'post_' + crypto.randomUUID();
-          window.appState.posts.unshift({ id: postId, ...newPostData });
-          if (pulseNet) {
-            pulseNet.get('posts').get(postId).put({
-              id: postId,
-              uid: newPostData.uid,
-              authorName: newPostData.authorName,
-              authorHandle: newPostData.authorHandle,
-              authorAvatar: newPostData.authorAvatar,
-              createdAt: newPostData.createdAt,
-              timestamp: newPostData.timestamp,
-              mood: newPostData.mood || '',
-              content: newPostData.content || '',
-              image: newPostData.image || '',
-              likesJson: JSON.stringify([]),
-              commentsJson: JSON.stringify([]),
-              deleted: false
-            });
-          }
-          saveLocal();
-          updateProfilePostCount();
-          renderFeed();
-        }
+      window.appState.posts.unshift(newPostData);
+      saveLocal();
 
-        input.value = '';
-        window.updateCharCount();
-        window.clearMood();
-        window.removeAttachedPhoto();
-        showToast("Pulse published!");
-      } catch (err) {
-        console.error("Error publishing post:", err);
-        showToast("Failed to publish. Check network.");
+      input.value = '';
+      updateCharCount();
+      clearMood();
+      removeAttachedPhoto();
+      updateAuthUI();
+      renderFeed();
+
+      if (firebaseReady && db && firestoreApi) {
+        try {
+          const docRef = await firestoreApi.addDoc(
+            firestoreApi.collection(db, 'artifacts', appId, 'public', 'data', 'posts'),
+            newPostData
+          );
+          newPostData.id = docRef.id;
+          saveLocal();
+        } catch (err) {
+          console.error("Error publishing post:", err);
+        }
+      } else if (pulseNet) {
+        pulseNet.get('posts').get(postId).put({
+          ...newPostData,
+          likesJson: JSON.stringify([]),
+          commentsJson: JSON.stringify([])
+        });
       }
+
+      showToast("Pulse published!");
     };
 
     window.toggleLike = async function(postId) {
       const acc = window.appState.currentAccount;
-      if (!acc) return;
-
       const post = window.appState.posts.find((p) => p.id === postId);
-      if (!post) return;
+      if (!acc || !post) return;
 
-      let likes = [...(post.likes || [])];
-      if (likes.includes(acc.accountId)) {
-        likes = likes.filter((id) => id !== acc.accountId);
-      } else {
+      const likes = Array.isArray(post.likes) ? [...post.likes] : [];
+      const existingIdx = likes.indexOf(acc.accountId);
+      if (existingIdx === -1) {
         likes.push(acc.accountId);
+      } else {
+        likes.splice(existingIdx, 1);
       }
-
       post.likes = likes;
       saveLocal();
       renderFeed();
 
-      if (firebaseReady && db && window.appState.firebaseUser) {
+      if (firebaseReady && db && firestoreApi) {
         try {
-          const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-          await updateDoc(postRef, { likes });
+          const postRef = firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
+          await firestoreApi.updateDoc(postRef, { likes });
         } catch (err) {
-          console.error("Error updating likes:", err);
+          console.warn("Like sync warning:", err);
         }
       } else if (pulseNet) {
         pulseNet.get('posts').get(postId).put({ likesJson: JSON.stringify(likes) });
       }
     };
 
-    window.deletePost = async function(postId) {
-      try {
-        if (firebaseReady && db && window.appState.firebaseUser) {
-          const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-          await deleteDoc(postRef);
-        } else {
-          window.appState.posts = window.appState.posts.filter((p) => p.id !== postId);
-          if (pulseNet) {
-            pulseNet.get('posts').get(postId).put({ id: postId, deleted: true });
-          }
-          saveLocal();
-          updateProfilePostCount();
-          renderFeed();
-        }
-        showToast("Post deleted successfully");
-      } catch (err) {
-        console.error("Error deleting post:", err);
-        showToast("Could not delete post.");
-      }
-    };
-
     window.addComment = async function(event, postId) {
       event.preventDefault();
       const acc = window.appState.currentAccount;
-      if (!acc) return;
-
+      const post = window.appState.posts.find((p) => p.id === postId);
       const input = document.getElementById(`comment-input-${postId}`);
+      if (!acc || !post || !input) return;
+
       const text = input.value.trim();
       if (!text) return;
 
-      const post = window.appState.posts.find((p) => p.id === postId);
-      if (!post) return;
-
       const newComment = {
         uid: acc.accountId,
+        email: acc.email,
         author: acc.name,
         handle: acc.handle,
         avatar: acc.avatarUrl,
@@ -1341,18 +1247,18 @@
         time: 'Just now'
       };
 
-      const comments = [...(post.comments || []), newComment];
+      const comments = Array.isArray(post.comments) ? [...post.comments, newComment] : [newComment];
       post.comments = comments;
-      input.value = '';
       saveLocal();
       renderFeed();
+
       const box = document.getElementById(`comments-box-${postId}`);
       if (box) box.classList.remove('hidden');
 
-      if (firebaseReady && db && window.appState.firebaseUser) {
+      if (firebaseReady && db && firestoreApi) {
         try {
-          const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-          await updateDoc(postRef, { comments });
+          const postRef = firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
+          await firestoreApi.updateDoc(postRef, { comments });
         } catch (err) {
           console.error("Error adding comment:", err);
         }
@@ -1362,203 +1268,143 @@
       showToast("Reply added");
     };
 
+    window.deleteComment = async function(postId, commentIndex) {
+      const post = window.appState.posts.find((p) => p.id === postId);
+      if (!post || !Array.isArray(post.comments)) return;
+
+      const updatedComments = post.comments.filter((_, idx) => idx !== commentIndex);
+      post.comments = updatedComments;
+      saveLocal();
+      renderFeed();
+
+      const box = document.getElementById(`comments-box-${postId}`);
+      if (box) box.classList.remove('hidden');
+
+      if (firebaseReady && db && firestoreApi) {
+        try {
+          const postRef = firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
+          await firestoreApi.updateDoc(postRef, { comments: updatedComments });
+        } catch (err) {
+          console.error("Error deleting comment:", err);
+        }
+      } else if (pulseNet) {
+        pulseNet.get('posts').get(postId).put({ commentsJson: JSON.stringify(updatedComments) });
+      }
+      showToast("Reply removed");
+    };
+
+    window.deletePost = async function(postId) {
+      window.appState.posts = window.appState.posts.filter((p) => p.id !== postId);
+      saveLocal();
+      updateAuthUI();
+      renderFeed();
+
+      if (firebaseReady && db && firestoreApi) {
+        try {
+          await firestoreApi.deleteDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId));
+        } catch (err) {
+          console.warn("Delete post sync warning:", err);
+        }
+      } else if (pulseNet) {
+        pulseNet.get('posts').get(postId).put(null);
+      }
+
+      showToast("Pulse deleted");
+    };
+
+    function updateBookmarkPill() {
+      const acc = window.appState.currentAccount;
+      const pill = document.getElementById('bookmark-count-pill');
+      if (pill && acc) {
+        pill.textContent = (acc.bookmarks || []).length;
+      }
+    }
+
     window.toggleBookmark = async function(postId) {
       const acc = window.appState.currentAccount;
       if (!acc) return;
 
-      const currentBookmarks = [...(acc.bookmarks || [])];
-      const idx = currentBookmarks.indexOf(postId);
-      if (idx > -1) {
-        currentBookmarks.splice(idx, 1);
-        showToast("Removed from Bookmarks");
-      } else {
-        currentBookmarks.push(postId);
+      const bookmarks = Array.isArray(acc.bookmarks) ? [...acc.bookmarks] : [];
+      const idx = bookmarks.indexOf(postId);
+      if (idx === -1) {
+        bookmarks.push(postId);
         showToast("Saved to Bookmarks");
+      } else {
+        bookmarks.splice(idx, 1);
+        showToast("Removed from Bookmarks");
+      }
+      acc.bookmarks = bookmarks;
+
+      const accIdx = window.appState.accounts.findIndex((a) => a.accountId === acc.accountId);
+      if (accIdx !== -1) {
+        window.appState.accounts[accIdx].bookmarks = bookmarks;
       }
 
-      acc.bookmarks = currentBookmarks;
       saveLocal();
-      updateBookmarkCounter();
+      updateBookmarkPill();
       renderFeed();
-
-      if (firebaseReady && db && acc.docId) {
-        try {
-          const accRef = doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId);
-          await updateDoc(accRef, { bookmarks: currentBookmarks });
-        } catch (err) {
-          console.error("Error saving bookmark:", err);
-        }
-      } else if (pulseNet) {
-        pulseNet.get('accounts').get(acc.accountId).put({ bookmarksJson: JSON.stringify(currentBookmarks) });
-      }
     };
 
-    function updateBookmarkCounter() {
-      const acc = window.appState.currentAccount;
-      const count = acc && acc.bookmarks ? acc.bookmarks.length : 0;
-      const pill = document.getElementById('bookmark-count-pill');
-      if (pill) {
-        pill.textContent = count;
-        pill.classList.toggle('hidden', count === 0);
-      }
+    function formatRelativeTime(createdAt) {
+      if (!createdAt) return 'Just now';
+      const diffSec = Math.floor((Date.now() - createdAt) / 1000);
+      if (diffSec < 60) return 'Just now';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}m ago`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr}h ago`;
+      return `${Math.floor(diffHr / 24)}d ago`;
     }
 
-    function updateProfilePostCount() {
-      const acc = window.appState.currentAccount;
-      if (!acc) return;
-      const count = window.appState.posts.filter((p) => p.uid === acc.accountId).length;
-      const el = document.getElementById('profile-post-count');
-      if (el) el.textContent = count;
-    }
-
-    // Tab Navigation
-    window.switchTab = function(tab) {
-      window.appState.activeTab = tab;
-      const titles = {
-        home: ['Home Feed', 'Live global stream of online pulses'],
-        explore: ['Explore', 'Discover trending conversations & hashtags'],
-        bookmarks: ['Bookmarks', 'Pulses you saved for later'],
-        profile: ['User Profile', 'Your account credentials & published pulses']
-      };
-      document.getElementById('header-title').textContent = titles[tab][0];
-      document.getElementById('header-subtitle').textContent = titles[tab][1];
-
-      document.getElementById('composer-section').classList.toggle('hidden', tab !== 'home' && tab !== 'profile');
-      document.getElementById('profile-banner-section').classList.toggle('hidden', tab !== 'profile');
-      document.getElementById('explore-header-section').classList.toggle('hidden', tab !== 'explore');
-
-      renderFeed();
-      updateNavStyles();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-
-    function updateNavStyles() {
-      document.querySelectorAll('.nav-btn').forEach((btn) => {
-        const isActive = btn.dataset.tab === window.appState.activeTab;
-        if (isActive) {
-          btn.className = 'nav-btn w-full flex items-center justify-center xl:justify-start gap-4 px-3.5 py-3 rounded-2xl text-base font-bold bg-pulse-50 dark:bg-pulse-950/60 text-pulse-600 dark:text-pulse-400 transition-all';
-        } else {
-          btn.className = 'nav-btn w-full flex items-center justify-center xl:justify-start gap-4 px-3.5 py-3 rounded-2xl text-base font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-all';
-        }
-      });
-      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
-        const isActive = btn.dataset.tab === window.appState.activeTab;
-        if (isActive) {
-          btn.classList.remove('text-slate-500');
-          btn.classList.add('text-pulse-600', 'dark:text-pulse-400');
-        } else {
-          btn.classList.add('text-slate-500');
-          btn.classList.remove('text-pulse-600', 'dark:text-pulse-400');
-        }
-      });
-    }
-
-    // Composer Helpers
-    window.focusComposer = function() {
-      if (window.appState.activeTab !== 'home' && window.appState.activeTab !== 'profile') {
-        window.switchTab('home');
-      }
-      document.getElementById('post-input').focus();
-    };
-
-    window.updateCharCount = function() {
-      const input = document.getElementById('post-input');
-      const counter = document.getElementById('char-counter');
-      counter.textContent = `${input.value.length}/280`;
-    };
-
-    window.toggleDrawer = function(id) {
-      ['sample-photo-drawer', 'mood-drawer'].forEach((dId) => {
-        const el = document.getElementById(dId);
-        if (dId === id) el.classList.toggle('hidden');
-        else el.classList.add('hidden');
-      });
-    };
-
-    window.attachSamplePhoto = function(url) {
-      window.appState.attachedPhoto = url;
-      document.getElementById('composer-photo-img').src = url;
-      document.getElementById('composer-photo-preview').classList.remove('hidden');
-      document.getElementById('sample-photo-drawer').classList.add('hidden');
-    };
-
-    window.removeAttachedPhoto = function() {
-      window.appState.attachedPhoto = null;
-      document.getElementById('composer-photo-preview').classList.add('hidden');
-    };
-
-    window.selectMood = function(mood) {
-      window.appState.selectedMood = mood;
-      document.getElementById('selected-mood-text').textContent = mood;
-      document.getElementById('selected-mood-badge').classList.remove('hidden');
-      document.getElementById('mood-drawer').classList.add('hidden');
-    };
-
-    window.clearMood = function() {
-      window.appState.selectedMood = null;
-      document.getElementById('selected-mood-badge').classList.add('hidden');
-    };
-
-    window.handleSearch = function(query) {
-      window.appState.searchQuery = query.trim().toLowerCase();
-      renderFeed();
-    };
-
-    window.filterByTag = function(tag) {
-      window.appState.activeTag = tag === 'All' ? null : tag;
-      document.getElementById('active-filter-tag').textContent = tag;
-      document.getElementById('active-filter-bar').classList.toggle('hidden', tag === 'All');
-      renderFeed();
-    };
-
-    window.clearTagFilter = function() {
-      window.appState.activeTag = null;
-      document.getElementById('active-filter-bar').classList.add('hidden');
-      renderFeed();
-    };
-
-    // Render Feed & Blank State
     function renderFeed() {
       const container = document.getElementById('feed-container');
       const emptyState = document.getElementById('empty-state');
+      if (!container || !emptyState) return;
+
       const acc = window.appState.currentAccount;
-      const savedBookmarks = acc && acc.bookmarks ? acc.bookmarks : [];
+      const savedBookmarks = (acc && acc.bookmarks) || [];
+      const tab = window.appState.activeTab;
+      const query = window.appState.searchQuery;
+      const tag = window.appState.selectedTag;
 
-      const filtered = window.appState.posts.filter((post) => {
-        if (window.appState.activeTab === 'bookmarks' && !savedBookmarks.includes(post.id)) return false;
-        if (window.appState.activeTab === 'profile' && (!acc || post.uid !== acc.accountId)) return false;
+      let filtered = [...(window.appState.posts || [])].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-        if (window.appState.activeTag) {
-          const t = window.appState.activeTag.toLowerCase();
-          if (!(post.content || '').toLowerCase().includes(t)) return false;
-        }
+      if (tab === 'profile' && acc) {
+        filtered = filtered.filter((p) => p.uid === acc.accountId);
+      } else if (tab === 'bookmarks') {
+        filtered = filtered.filter((p) => savedBookmarks.includes(p.id));
+      }
 
-        if (window.appState.searchQuery) {
-          const q = window.appState.searchQuery;
-          if (!(post.content || '').toLowerCase().includes(q) && !(post.authorName || '').toLowerCase().includes(q)) return false;
-        }
-        return true;
-      });
+      if (tag && tag !== 'All') {
+        const lowerTag = tag.toLowerCase();
+        filtered = filtered.filter((p) =>
+          (p.content || '').toLowerCase().includes(lowerTag) ||
+          (p.mood || '').toLowerCase().includes(lowerTag.replace('#', ''))
+        );
+      }
+
+      if (query) {
+        filtered = filtered.filter((p) =>
+          (p.content || '').toLowerCase().includes(query) ||
+          (p.authorName || '').toLowerCase().includes(query) ||
+          (p.authorHandle || '').toLowerCase().includes(query)
+        );
+      }
 
       if (filtered.length === 0) {
         container.innerHTML = '';
         emptyState.classList.remove('hidden');
-        const icon = document.getElementById('empty-state-icon');
-        const title = document.getElementById('empty-state-title');
-        const desc = document.getElementById('empty-state-desc');
-
-        if (window.appState.activeTab === 'bookmarks') {
-          icon.className = 'fa-regular fa-bookmark';
-          title.textContent = 'No saved bookmarks';
-          desc.textContent = 'Tap the bookmark icon on any pulse to save it for later.';
-        } else if (window.appState.activeTab === 'profile') {
-          icon.className = 'fa-regular fa-user';
-          title.textContent = 'No pulses published yet';
-          desc.textContent = 'Use the composer above to publish your first pulse!';
+        const titleEl = document.getElementById('empty-state-title');
+        const descEl = document.getElementById('empty-state-desc');
+        if (tab === 'bookmarks') {
+          titleEl.textContent = 'No saved bookmarks yet';
+          descEl.textContent = 'Tap the bookmark icon on any pulse to save it here.';
+        } else if (tab === 'profile') {
+          titleEl.textContent = 'You haven’t posted any pulses yet';
+          descEl.textContent = 'Use the composer above to share your first update!';
         } else {
-          icon.className = 'fa-regular fa-compass';
-          title.textContent = 'No pulses in the feed yet';
-          desc.textContent = 'Be the first pioneer to publish a pulse and kick off the real-time conversation!';
+          titleEl.textContent = 'No pulses in the feed yet';
+          descEl.textContent = 'Be the first pioneer to publish a pulse and kick off the real-time conversation!';
         }
         return;
       }
@@ -1569,25 +1415,30 @@
         const likesArr = post.likes || [];
         const isLiked = acc && likesArr.includes(acc.accountId);
         const isBookmarked = savedBookmarks.includes(post.id);
-        const isOwner = acc && post.uid === acc.accountId;
+        const isAuthor = acc && post.uid === acc.accountId;
+        const isCurrentUserOwner = isOwnerAccount(acc);
+        const canDeletePost = isAuthor || isCurrentUserOwner;
+        const postFromOwner = isPostByOwner(post);
+        const displayTime = formatRelativeTime(post.createdAt);
 
         return `
           <article class="p-4 sm:px-5 hover:bg-slate-100/50 dark:hover:bg-slate-900/40 transition-colors animate-post-in">
             <div class="flex gap-3.5">
-              <img src="${post.authorAvatar}" class="w-11 h-11 rounded-full object-cover shrink-0 ring-1 ring-slate-200 dark:ring-slate-800 bg-white" />
+              <img src="${post.authorAvatar}" class="w-11 h-11 rounded-full object-cover shrink-0 ring-1 ${postFromOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-800'} bg-white" />
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                     <span class="font-bold text-sm sm:text-[15px] truncate">${escapeHtml(post.authorName)}</span>
                     <i class="fa-solid fa-circle-check text-pulse-500 text-xs"></i>
+                    ${postFromOwner ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm"><i class="fa-solid fa-crown text-[9px]"></i> Owner</span>` : ''}
                     <span class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(post.authorHandle)}</span>
                     <span class="text-slate-400 text-xs">·</span>
-                    <span class="text-xs text-slate-500">${post.timestamp}</span>
+                    <span class="text-xs text-slate-500">${displayTime}</span>
                   </div>
 
                   <div class="flex items-center gap-2">
                     ${post.mood ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${post.mood}</span>` : ''}
-                    ${isOwner ? `<button onclick="deletePost('${post.id}')" title="Delete Pulse" class="text-slate-400 hover:text-rose-500 text-xs p-1"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                    ${canDeletePost ? `<button onclick="deletePost('${post.id}')" title="${isCurrentUserOwner && !isAuthor ? 'Owner: Delete Post' : 'Delete Pulse'}" class="text-slate-400 hover:text-rose-500 text-xs p-1"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                   </div>
                 </div>
 
@@ -1603,14 +1454,14 @@
 
                 <div class="flex items-center justify-between mt-3 pt-1 max-w-md text-slate-500 dark:text-slate-400">
                   <button type="button" onclick="toggleCommentsSection('${post.id}')" class="flex items-center gap-1.5 text-xs font-medium hover:text-pulse-600">
-                    <span class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-pulse-50">
+                    <span class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-pulse-50 dark:hover:bg-pulse-950/60">
                       <i class="fa-regular fa-comment text-sm"></i>
                     </span>
                     <span>${(post.comments || []).length}</span>
                   </button>
 
                   <button type="button" onclick="toggleLike('${post.id}')" class="flex items-center gap-1.5 text-xs font-medium ${isLiked ? 'text-rose-500' : 'hover:text-rose-500'}">
-                    <span class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-50">
+                    <span class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/60">
                       <i class="${isLiked ? 'fa-solid' : 'fa-regular'} fa-heart text-sm"></i>
                     </span>
                     <span>${likesArr.length}</span>
@@ -1624,20 +1475,30 @@
                 <!-- Comments Section -->
                 <div id="comments-box-${post.id}" class="hidden mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 space-y-3">
                   <form onsubmit="addComment(event, '${post.id}')" class="flex items-center gap-2.5">
-                    <input id="comment-input-${post.id}" type="text" placeholder="Write a reply..." class="flex-1 px-3.5 py-1.5 text-xs sm:text-sm rounded-full bg-slate-100 dark:bg-slate-800 border focus:outline-none focus:border-pulse-500" />
-                    <button type="submit" class="px-3 py-1 rounded-full bg-pulse-600 text-white text-xs font-semibold">Reply</button>
+                    <input id="comment-input-${post.id}" type="text" placeholder="Write a reply..." class="flex-1 px-3.5 py-1.5 text-xs sm:text-sm rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-pulse-500" />
+                    <button type="submit" class="px-3 py-1.5 rounded-full bg-pulse-600 text-white text-xs font-semibold">Reply</button>
                   </form>
                   <div class="space-y-2">
-                    ${(post.comments || []).map((c) => `
+                    ${(post.comments || []).map((c, idx) => {
+                      const commentFromOwner = isCommentByOwner(c);
+                      const canDeleteComment = (acc && c.uid === acc.accountId) || isCurrentUserOwner;
+                      return `
                       <div class="flex gap-2 text-xs bg-slate-100/70 dark:bg-slate-800/60 rounded-2xl p-2.5">
                         <img src="${c.avatar}" class="w-6 h-6 rounded-full object-cover shrink-0 bg-white" />
-                        <div class="flex-1">
-                          <span class="font-bold">${escapeHtml(c.author)}</span>
-                          <span class="text-slate-400 ml-1">${escapeHtml(c.handle || '')}</span>
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                              <span class="font-bold">${escapeHtml(c.author)}</span>
+                              ${commentFromOwner ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400"><i class="fa-solid fa-crown text-[8px]"></i> Owner</span>` : ''}
+                              <span class="text-slate-400">${escapeHtml(c.handle || '')}</span>
+                            </div>
+                            ${canDeleteComment ? `<button type="button" onclick="deleteComment('${post.id}', ${idx})" title="Remove Reply" class="text-slate-400 hover:text-rose-500 text-[11px]"><i class="fa-solid fa-xmark"></i></button>` : ''}
+                          </div>
                           <p class="text-slate-700 dark:text-slate-300 mt-0.5">${escapeHtml(c.text)}</p>
                         </div>
                       </div>
-                    `).join('')}
+                    `;
+                    }).join('')}
                   </div>
                 </div>
               </div>
@@ -1654,31 +1515,42 @@
 
     function escapeHtml(str) {
       if (!str) return '';
-      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
     }
 
-    // Theme Switcher (In-memory state, respects OS preference by default)
+    // ==================== THEME & TOAST ====================
     window.toggleTheme = function() {
-      const html = document.documentElement;
-      html.classList.toggle('dark');
+      document.documentElement.classList.toggle('dark');
       syncThemeUI();
     };
 
     function syncThemeUI() {
       const isDark = document.documentElement.classList.contains('dark');
-      document.getElementById('theme-icon-desktop').className = isDark
-        ? 'fa-solid fa-sun text-amber-400 text-base w-5 text-center'
-        : 'fa-solid fa-moon text-pulse-500 text-base w-5 text-center';
-      document.getElementById('theme-label-desktop').textContent = isDark ? 'Light Mode' : 'Dark Mode';
+      const desktopIcon = document.getElementById('theme-icon-desktop');
+      const desktopLabel = document.getElementById('theme-label-desktop');
       const mobileIcon = document.getElementById('theme-icon-mobile');
+
+      if (desktopIcon) {
+        desktopIcon.className = isDark
+          ? 'fa-solid fa-sun text-amber-400 text-base w-5 text-center'
+          : 'fa-solid fa-moon text-pulse-500 text-base w-5 text-center';
+      }
+      if (desktopLabel) {
+        desktopLabel.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+      }
       if (mobileIcon) {
-        mobileIcon.className = isDark ? 'fa-solid fa-sun text-amber-400 text-sm' : 'fa-solid fa-moon text-sm';
+        mobileIcon.className = isDark
+          ? 'fa-solid fa-sun text-amber-400 text-sm'
+          : 'fa-solid fa-moon text-sm';
       }
     }
 
-    // Toast Alert
     function showToast(message) {
       const container = document.getElementById('toast-container');
+      if (!container) return;
       const toast = document.createElement('div');
       toast.className = 'px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-semibold shadow-xl flex items-center gap-2 animate-post-in';
       toast.innerHTML = `<i class="fa-solid fa-circle-check text-pulse-400"></i><span>${escapeHtml(message)}</span>`;
@@ -1689,11 +1561,151 @@
       }, 2500);
     }
 
-    // Init Theme based on OS preference
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    // ==================== ONLINE SYNC ENGINE (FIREBASE + P2P RELAY) ====================
+    async function initOnlineSync() {
+      // 1. Keyless P2P Sync via Gun.js (works on GitHub Pages without API keys)
+      if (typeof window.Gun !== 'undefined') {
+        try {
+          const gun = window.Gun({
+            peers: [
+              'https://gun-manhattan.herokuapp.com/gun',
+              'https://relay.peer.ooo/gun'
+            ]
+          });
+          pulseNet = gun.get('pulse_social_network_v1');
+
+          pulseNet.get('accounts').map().on((data, id) => {
+            if (!data || !data.accountId || !data.email) return;
+            const existingIdx = window.appState.accounts.findIndex((a) => a.accountId === data.accountId);
+            const cleanAcc = {
+              accountId: data.accountId,
+              name: data.name,
+              handle: data.handle,
+              email: data.email,
+              role: isOwnerAccount(data.email) ? 'owner' : (data.role || 'member'),
+              passwordHash: data.passwordHash,
+              bio: data.bio || 'New member on Pulse.',
+              avatarUrl: data.avatarUrl,
+              bookmarks: existingIdx !== -1 ? (window.appState.accounts[existingIdx].bookmarks || []) : [],
+              createdAt: data.createdAt || Date.now()
+            };
+            if (existingIdx === -1) {
+              window.appState.accounts.push(cleanAcc);
+            } else {
+              window.appState.accounts[existingIdx] = { ...window.appState.accounts[existingIdx], ...cleanAcc };
+            }
+            saveLocal();
+            renderMembersList();
+          });
+
+          pulseNet.get('posts').map().on((data, id) => {
+            if (!data) {
+              window.appState.posts = window.appState.posts.filter((p) => p.id !== id);
+              saveLocal();
+              renderFeed();
+              return;
+            }
+            if (!data.content && !data.image) return;
+            let likes = [];
+            let comments = [];
+            try { likes = data.likesJson ? JSON.parse(data.likesJson) : []; } catch (e) {}
+            try { comments = data.commentsJson ? JSON.parse(data.commentsJson) : []; } catch (e) {}
+
+            const cleanPost = {
+              id: data.id || id,
+              uid: data.uid,
+              authorEmail: data.authorEmail || '',
+              authorName: data.authorName || 'Member',
+              authorHandle: data.authorHandle || '@member',
+              authorAvatar: data.authorAvatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=Pulse',
+              createdAt: data.createdAt || Date.now(),
+              mood: data.mood || '',
+              content: data.content || '',
+              image: data.image || '',
+              likes,
+              comments
+            };
+
+            const existingIdx = window.appState.posts.findIndex((p) => p.id === cleanPost.id);
+            if (existingIdx === -1) {
+              window.appState.posts.unshift(cleanPost);
+            } else {
+              window.appState.posts[existingIdx] = cleanPost;
+            }
+            saveLocal();
+            updateAuthUI();
+            renderFeed();
+          });
+        } catch (err) {
+          console.warn('P2P relay fallback active:', err);
+        }
+      }
+
+      // 2. Sandbox Cloud Firestore Sync (when running inside preview environment)
+      if (typeof __firebase_config !== 'undefined') {
+        try {
+          const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
+          const { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+          const fs = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+          firestoreApi = fs;
+
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          db = fs.getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+
+          onAuthStateChanged(auth, (user) => {
+            if (!user) return;
+            window.appState.firebaseUser = user;
+            firebaseReady = true;
+
+            fs.onSnapshot(fs.collection(db, 'artifacts', appId, 'public', 'data', 'accounts'), (snap) => {
+              const list = [];
+              snap.forEach((docSnap) => {
+                const d = docSnap.data();
+                if (isOwnerAccount(d)) d.role = 'owner';
+                list.push({ docId: docSnap.id, ...d });
+              });
+              if (list.length > 0) {
+                window.appState.accounts = list;
+                saveLocal();
+                renderMembersList();
+              }
+            });
+
+            fs.onSnapshot(fs.collection(db, 'artifacts', appId, 'public', 'data', 'posts'), (snap) => {
+              const list = [];
+              snap.forEach((docSnap) => {
+                list.push({ id: docSnap.id, ...docSnap.data() });
+              });
+              window.appState.posts = list;
+              saveLocal();
+              updateAuthUI();
+              renderFeed();
+            });
+          });
+        } catch (err) {
+          console.warn('Running in standalone P2P/local mode:', err);
+        }
+      }
+    }
+
+    // Init Theme & Restore Session on Load
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       document.documentElement.classList.add('dark');
     }
     syncThemeUI();
+    initOnlineSync();
+
+    if (window.appState.currentAccount) {
+      enterMainApp();
+    }
   </script>
 </body>
 </html>
