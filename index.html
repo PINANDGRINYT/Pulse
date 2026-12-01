@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <!-- Keyless Real-Time P2P Sync Engine (Works on GitHub Pages with zero accounts/keys) -->
   <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -84,6 +85,19 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    
+    .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; max-width: 400px; aspect-ratio: 1; margin: 0 auto; border: 4px solid #1e293b; background: #1e293b; gap: 0; }
+    .chess-square { display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; position: relative; width: 100%; height: 100%; aspect-ratio: 1; }
+    .sq-light { background-color: #f3f4f6; }
+    .dark .sq-light { background-color: #cbd5e1; }
+    .sq-dark { background-color: #94a3b8; }
+    .dark .sq-dark { background-color: #475569; }
+    .sq-selected::after { content: ''; position: absolute; inset: 0; background-color: rgba(234, 179, 8, 0.4); pointer-events: none; }
+    .sq-valid::before { content: ''; position: absolute; width: 25%; height: 25%; border-radius: 50%; background-color: rgba(0, 0, 0, 0.2); pointer-events: none; z-index: 10; }
+    .dark .sq-valid::before { background-color: rgba(255, 255, 0, 0.4); }
+    .chess-piece { font-family: 'Arial', sans-serif; line-height: 1; z-index: 5; font-size: clamp(1.8rem, 8vw, 3rem); pointer-events: none;}
+    .piece-w { color: #ffffff; -webkit-text-stroke: 1.5px #000; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
+    .piece-b { color: #000000; -webkit-text-stroke: 1px #fff; text-shadow: 0 2px 4px rgba(255,255,255,0.4); }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 selection:bg-pulse-500 selection:text-white">
@@ -239,6 +253,11 @@
             <i class="fa-solid fa-bookmark text-xl w-6 text-center"></i>
             <span class="hidden xl:inline">Bookmarks</span>
             <span id="bookmark-count-pill" class="hidden xl:inline-flex ml-auto text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+          </button>
+          
+          <button data-tab="chess" onclick="switchTab('chess')" class="nav-btn w-full flex items-center justify-center xl:justify-start gap-4 px-3.5 py-3 rounded-2xl text-base font-medium transition-all duration-150">
+            <i class="fa-solid fa-chess-knight text-xl w-6 text-center"></i>
+            <span class="hidden xl:inline">Chess</span>
           </button>
 
           <button data-tab="profile" onclick="switchTab('profile')" class="nav-btn w-full flex items-center justify-center xl:justify-start gap-4 px-3.5 py-3 rounded-2xl text-base font-medium transition-all duration-150">
@@ -458,6 +477,59 @@
         </div>
       </section>
 
+      <!-- CHESS SECTION -->
+      <section id="chess-section" class="hidden p-4 sm:p-5">
+        <div id="chess-lobby" class="space-y-6">
+          <div class="p-5 rounded-3xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+            <h3 class="text-lg font-bold mb-3"><i class="fa-solid fa-robot mr-2"></i>Play against Bot</h3>
+            <div class="flex flex-wrap items-center gap-3">
+              <select id="bot-elo-select" class="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 focus:outline-none focus:border-pulse-500 font-semibold text-sm">
+                <option value="300">Elo 300 (Beginner)</option>
+                <option value="800">Elo 800 (Casual)</option>
+                <option value="1200" selected>Elo 1200 (Intermediate)</option>
+                <option value="1600">Elo 1600 (Advanced)</option>
+                <option value="2000">Elo 2000 (Expert)</option>
+              </select>
+              <button onclick="startBotGame()" class="px-5 py-2.5 rounded-xl bg-pulse-600 hover:bg-pulse-700 text-white text-sm font-bold transition-all shadow-md shadow-pulse-600/25">Play Bot</button>
+            </div>
+          </div>
+          
+          <div class="p-5 rounded-3xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-lg font-bold"><i class="fa-solid fa-globe mr-2"></i>Online Challenges</h3>
+              <button onclick="createChallenge()" class="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-md shadow-emerald-600/25">Create Challenge</button>
+            </div>
+            <div id="challenges-list" class="space-y-2.5">
+              <p class="text-sm text-slate-500 dark:text-slate-400">No open challenges right now. Create one!</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="chess-game-area" class="hidden flex flex-col items-center">
+          <div class="w-full max-w-md flex justify-between items-center mb-3 px-2">
+            <div class="flex items-center gap-2">
+              <img id="opponent-avatar" src="https://placehold.co/100/6366f1/fff?text=Bot" class="w-10 h-10 rounded-full bg-white ring-2 ring-rose-500 shadow-sm" />
+              <span id="opponent-name" class="font-bold text-sm sm:text-base">Bot (1200)</span>
+            </div>
+            <span id="opponent-status" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse hidden">Thinking...</span>
+          </div>
+
+          <div id="chessboard" class="chess-board rounded-lg overflow-hidden shadow-2xl"></div>
+
+          <div class="w-full max-w-md flex justify-between items-center mt-3 px-2">
+            <div class="flex items-center gap-2">
+              <img id="player-avatar" src="" class="w-10 h-10 rounded-full bg-white ring-2 ring-emerald-500 shadow-sm" />
+              <span id="player-name" class="font-bold text-sm sm:text-base">You</span>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="resignGame()" class="px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold transition-colors">Resign</button>
+              <button onclick="leaveGame()" class="px-3.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-bold transition-colors">Leave</button>
+            </div>
+          </div>
+          <div id="game-over-msg" class="hidden mt-5 p-3 rounded-2xl bg-amber-100 dark:bg-amber-900/50 border border-amber-200 dark:border-amber-800/50 text-amber-800 dark:text-amber-200 font-extrabold text-center w-full max-w-md shadow-sm"></div>
+        </div>
+      </section>
+
       <!-- Live Feed Posts Container -->
       <div id="feed-container" class="divide-y divide-slate-200/80 dark:divide-slate-800/80"></div>
 
@@ -525,6 +597,10 @@
       <button data-tab="bookmarks" onclick="switchTab('bookmarks')" class="mobile-nav-btn flex flex-col items-center justify-center p-2 text-slate-500">
         <i class="fa-solid fa-bookmark text-lg"></i>
         <span class="text-[10px] font-semibold mt-0.5">Saved</span>
+      </button>
+      <button data-tab="chess" onclick="switchTab('chess')" class="mobile-nav-btn flex flex-col items-center justify-center p-2 text-slate-500">
+        <i class="fa-solid fa-chess-knight text-lg"></i>
+        <span class="text-[10px] font-semibold mt-0.5">Chess</span>
       </button>
       <button data-tab="profile" onclick="switchTab('profile')" class="mobile-nav-btn flex flex-col items-center justify-center p-2 text-slate-500">
         <i class="fa-solid fa-user text-lg"></i>
@@ -988,25 +1064,43 @@
       const profileBanner = document.getElementById('profile-banner-section');
       const exploreHeader = document.getElementById('explore-header-section');
       const composerSection = document.getElementById('composer-section');
+      const feedContainer = document.getElementById('feed-container');
+      const emptyState = document.getElementById('empty-state');
+      const chessSection = document.getElementById('chess-section');
       const headerTitle = document.getElementById('header-title');
       const headerSubtitle = document.getElementById('header-subtitle');
 
       profileBanner.classList.toggle('hidden', tab !== 'profile');
       exploreHeader.classList.toggle('hidden', tab !== 'explore');
-      composerSection.classList.toggle('hidden', tab === 'bookmarks' || tab === 'explore');
+      
+      const hideFeed = tab === 'chess';
+      composerSection.classList.toggle('hidden', tab === 'bookmarks' || tab === 'explore' || hideFeed);
+      if (feedContainer) feedContainer.classList.toggle('hidden', hideFeed);
+      
+      if (chessSection) {
+         chessSection.classList.toggle('hidden', tab !== 'chess');
+         if (tab === 'chess') {
+            listenToChallenges();
+         }
+      }
 
       const titles = {
         home: ['Home Feed', 'Live global stream of online pulses'],
         explore: ['Explore', 'Discover topics, hashtags, and members'],
         bookmarks: ['Bookmarks', 'Your saved pulses for quick access'],
-        profile: ['Your Profile', 'Manage your bio, avatar, and pulses']
+        profile: ['Your Profile', 'Manage your bio, avatar, and pulses'],
+        chess: ['Pulse Chess', 'Play bots or challenge online friends']
       };
       const [t, s] = titles[tab] || titles.home;
       headerTitle.textContent = t;
       headerSubtitle.textContent = s;
 
       updateAuthUI();
-      renderFeed();
+      if (!hideFeed) {
+         renderFeed();
+      } else if (emptyState) {
+         emptyState.classList.add('hidden');
+      }
     };
 
     window.focusComposer = function() {
@@ -1561,6 +1655,462 @@
       }, 2500);
     }
 
+    // ==================== CHESS LOGIC ====================
+    let chessGame = null;
+    let selectedSquare = null;
+    let playerColor = 'w';
+    let gameMode = 'bot'; 
+    let botElo = 1200;
+    let onlineGameId = null;
+    let isMyTurn = true;
+    let challengesUnsub = null;
+    let activeGameUnsub = null;
+    
+    function initChessboard() {
+      const board = document.getElementById('chessboard');
+      board.innerHTML = '';
+      const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+      const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+      
+      const rankOrder = playerColor === 'w' ? ranks : [...ranks].reverse();
+      const fileOrder = playerColor === 'w' ? files : [...files].reverse();
+      
+      for (let r = 0; r < 8; r++) {
+        for (let f = 0; f < 8; f++) {
+          const rank = rankOrder[r];
+          const file = fileOrder[f];
+          const square = file + rank;
+          const isLight = (r + f) % 2 === 0;
+          
+          const sqDiv = document.createElement('div');
+          sqDiv.className = `chess-square ${isLight ? 'sq-light' : 'sq-dark'}`;
+          sqDiv.dataset.sq = square;
+          sqDiv.onclick = () => handleSquareClick(square);
+          board.appendChild(sqDiv);
+        }
+      }
+    }
+    
+    function updateBoard() {
+      if (!chessGame) return;
+      const pieces = chessGame.board();
+      const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+      const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+      
+      document.querySelectorAll('.chess-square').forEach(sq => {
+        sq.innerHTML = '';
+        sq.classList.remove('sq-selected', 'sq-valid');
+      });
+      
+      const pieceSymbols = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+      
+      for (let r = 0; r < 8; r++) {
+        for (let f = 0; f < 8; f++) {
+          const piece = pieces[r][f];
+          if (piece) {
+            const squareId = files[f] + ranks[r];
+            const sqDiv = document.querySelector(`.chess-square[data-sq="${squareId}"]`);
+            if (sqDiv) {
+               const pSpan = document.createElement('span');
+               pSpan.className = `chess-piece piece-${piece.color}`;
+               pSpan.textContent = pieceSymbols[piece.type];
+               sqDiv.appendChild(pSpan);
+            }
+          }
+        }
+      }
+      
+      if (selectedSquare) {
+        const sq = document.querySelector(`.chess-square[data-sq="${selectedSquare}"]`);
+        if (sq) sq.classList.add('sq-selected');
+        
+        const moves = chessGame.moves({ square: selectedSquare, verbose: true });
+        moves.forEach(m => {
+          const msq = document.querySelector(`.chess-square[data-sq="${m.to}"]`);
+          if (msq) msq.classList.add('sq-valid');
+        });
+      }
+      checkGameOver();
+    }
+    
+    function handleSquareClick(sq) {
+      if (!chessGame || !isMyTurn) return;
+      
+      if (selectedSquare) {
+        const moves = chessGame.moves({ square: selectedSquare, verbose: true });
+        const move = moves.find(m => m.to === sq);
+        
+        if (move) {
+          chessGame.move(move.san);
+          selectedSquare = null;
+          updateBoard();
+          isMyTurn = false;
+          
+          if (gameMode === 'bot') {
+            document.getElementById('opponent-status').textContent = 'Thinking...';
+            document.getElementById('opponent-status').classList.remove('hidden');
+            setTimeout(makeBotMove, 50); 
+          } else if (gameMode === 'online') {
+            syncOnlineMove(chessGame.fen());
+          }
+        } else {
+          const piece = chessGame.get(sq);
+          if (piece && piece.color === playerColor) {
+            selectedSquare = sq;
+          } else {
+            selectedSquare = null;
+          }
+          updateBoard();
+        }
+      } else {
+        const piece = chessGame.get(sq);
+        if (piece && piece.color === playerColor) {
+          selectedSquare = sq;
+          updateBoard();
+        }
+      }
+    }
+    
+    function evaluateBoard(game) {
+      const pieceValues = { p: 10, n: 30, b: 30, r: 50, q: 90, k: 900 };
+      let score = 0;
+      const board = game.board();
+      for (let r=0; r<8; r++) {
+        for (let f=0; f<8; f++) {
+          const p = board[r][f];
+          if (p) {
+            let val = pieceValues[p.type];
+            if (r>2 && r<5 && f>2 && f<5) val += 1;
+            score += p.color === 'w' ? val : -val;
+          }
+        }
+      }
+      return score;
+    }
+    
+    function minimax(game, depth, alpha, beta, isMaximizing) {
+      if (depth === 0 || game.game_over()) {
+        return evaluateBoard(game);
+      }
+      const moves = game.moves();
+      if (isMaximizing) {
+        let maxEval = -Infinity;
+        for (let i = 0; i < moves.length; i++) {
+          game.move(moves[i]);
+          const ev = minimax(game, depth - 1, alpha, beta, false);
+          game.undo();
+          maxEval = Math.max(maxEval, ev);
+          alpha = Math.max(alpha, ev);
+          if (beta <= alpha) break;
+        }
+        return maxEval;
+      } else {
+        let minEval = Infinity;
+        for (let i = 0; i < moves.length; i++) {
+          game.move(moves[i]);
+          const ev = minimax(game, depth - 1, alpha, beta, true);
+          game.undo();
+          minEval = Math.min(minEval, ev);
+          beta = Math.min(beta, ev);
+          if (beta <= alpha) break;
+        }
+        return minEval;
+      }
+    }
+    
+    function makeBotMove() {
+      if (!chessGame || chessGame.game_over()) return;
+      
+      const moves = chessGame.moves();
+      if (moves.length === 0) return;
+      
+      let bestMove = moves[Math.floor(Math.random() * moves.length)];
+      
+      let depth = 1;
+      if (botElo >= 2000) depth = 4;
+      else if (botElo >= 1600) depth = 3;
+      else if (botElo >= 1200) depth = 2;
+      else if (botElo >= 800) depth = 1;
+      else depth = 0; 
+      
+      if (depth > 0) {
+        let bestVal = chessGame.turn() === 'w' ? -Infinity : Infinity;
+        for (let i = 0; i < moves.length; i++) {
+          chessGame.move(moves[i]);
+          const boardVal = minimax(chessGame, depth - 1, -Infinity, Infinity, chessGame.turn() === 'w');
+          chessGame.undo();
+          
+          if (chessGame.turn() === 'w') {
+            if (boardVal > bestVal) { bestVal = boardVal; bestMove = moves[i]; }
+          } else {
+            if (boardVal < bestVal) { bestVal = boardVal; bestMove = moves[i]; }
+          }
+        }
+      }
+      
+      chessGame.move(bestMove);
+      updateBoard();
+      isMyTurn = true;
+      document.getElementById('opponent-status').classList.add('hidden');
+    }
+    
+    window.startBotGame = function() {
+      if (!window.appState.currentAccount) return showToast("Please sign in to play!");
+      if (typeof Chess === 'undefined') return showToast("Chess engine loading...");
+      botElo = parseInt(document.getElementById('bot-elo-select').value);
+      gameMode = 'bot';
+      playerColor = 'w';
+      isMyTurn = true;
+      chessGame = new Chess();
+      
+      document.getElementById('chess-lobby').classList.add('hidden');
+      document.getElementById('chess-game-area').classList.remove('hidden');
+      document.getElementById('game-over-msg').classList.add('hidden');
+      
+      document.getElementById('opponent-name').textContent = `Bot (${botElo})`;
+      document.getElementById('opponent-avatar').src = `https://api.dicebear.com/7.x/bottts/svg?seed=Elo${botElo}`;
+      document.getElementById('opponent-status').classList.add('hidden');
+      
+      const acc = window.appState.currentAccount;
+      document.getElementById('player-name').textContent = acc.name;
+      document.getElementById('player-avatar').src = acc.avatarUrl;
+      
+      initChessboard();
+      updateBoard();
+    }
+    
+    window.resignGame = function() {
+      if (chessGame) {
+        document.getElementById('game-over-msg').textContent = "You resigned.";
+        document.getElementById('game-over-msg').classList.remove('hidden');
+        chessGame = null;
+        if (gameMode === 'online') endOnlineGame('resigned');
+      }
+    }
+    
+    window.leaveGame = function() {
+      document.getElementById('chess-game-area').classList.add('hidden');
+      document.getElementById('chess-lobby').classList.remove('hidden');
+      chessGame = null;
+      if (gameMode === 'online' && onlineGameId) endOnlineGame('left');
+      onlineGameId = null;
+    }
+    
+    function checkGameOver() {
+      if (!chessGame) return;
+      if (chessGame.game_over()) {
+        let msg = 'Game Over';
+        if (chessGame.in_checkmate()) msg = 'Checkmate!';
+        else if (chessGame.in_draw()) msg = 'Draw.';
+        else if (chessGame.in_stalemate()) msg = 'Stalemate.';
+        
+        document.getElementById('game-over-msg').textContent = msg;
+        document.getElementById('game-over-msg').classList.remove('hidden');
+        if (gameMode === 'online') endOnlineGame('finished');
+      }
+    }
+    
+    window.createChallenge = async function() {
+      const acc = window.appState.currentAccount;
+      if (!acc) return showToast("Sign in first!");
+      
+      const challengeId = 'chal_' + Date.now();
+      const chalData = {
+        id: challengeId,
+        hostId: acc.accountId,
+        hostName: acc.name,
+        hostAvatar: acc.avatarUrl,
+        status: 'open',
+        createdAt: Date.now()
+      };
+      
+      if (firebaseReady && db && firestoreApi) {
+        await firestoreApi.setDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_challenges', challengeId), chalData);
+      } else if (pulseNet) {
+        pulseNet.get('chess_challenges').get(challengeId).put(chalData);
+      }
+      showToast("Challenge created! Waiting for opponent...");
+      listenToMyChallenge(challengeId);
+    }
+    
+    function listenToMyChallenge(chalId) {
+       if (firebaseReady && db && firestoreApi) {
+         const unsub = firestoreApi.onSnapshot(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_challenges', chalId), (docSnap) => {
+            const data = docSnap.data();
+            if (data && data.status === 'accepted' && data.gameId) {
+               unsub();
+               joinOnlineGame(data.gameId, 'w', data.guestName, data.guestAvatar);
+            }
+         });
+       } else if (pulseNet) {
+         pulseNet.get('chess_challenges').get(chalId).on((data) => {
+            if (data && data.status === 'accepted' && data.gameId) {
+               joinOnlineGame(data.gameId, 'w', data.guestName, data.guestAvatar);
+               pulseNet.get('chess_challenges').get(chalId).off();
+            }
+         });
+       }
+    }
+    
+    window.acceptChallenge = async function(chalId, hostId, hostName, hostAvatar) {
+      const acc = window.appState.currentAccount;
+      if (!acc) return showToast("Sign in first!");
+      if (typeof Chess === 'undefined') return showToast("Chess engine loading...");
+      
+      const gameId = 'game_' + Date.now();
+      const gameData = {
+        id: gameId,
+        white: hostId,
+        black: acc.accountId,
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        status: 'active'
+      };
+      
+      if (firebaseReady && db && firestoreApi) {
+        await firestoreApi.setDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_games', gameId), gameData);
+        await firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_challenges', chalId), {
+          status: 'accepted',
+          gameId: gameId,
+          guestId: acc.accountId,
+          guestName: acc.name,
+          guestAvatar: acc.avatarUrl
+        });
+      } else if (pulseNet) {
+        pulseNet.get('chess_games').get(gameId).put(gameData);
+        pulseNet.get('chess_challenges').get(chalId).put({
+          status: 'accepted',
+          gameId: gameId,
+          guestId: acc.accountId,
+          guestName: acc.name,
+          guestAvatar: acc.avatarUrl
+        });
+      }
+      
+      joinOnlineGame(gameId, 'b', hostName, hostAvatar);
+    }
+    
+    function joinOnlineGame(gameId, color, oppName, oppAvatar) {
+      gameMode = 'online';
+      onlineGameId = gameId;
+      playerColor = color;
+      chessGame = new Chess();
+      isMyTurn = color === 'w';
+      
+      document.getElementById('chess-lobby').classList.add('hidden');
+      document.getElementById('chess-game-area').classList.remove('hidden');
+      document.getElementById('game-over-msg').classList.add('hidden');
+      
+      document.getElementById('opponent-name').textContent = oppName;
+      document.getElementById('opponent-avatar').src = oppAvatar;
+      document.getElementById('opponent-status').classList.add('hidden');
+      
+      const acc = window.appState.currentAccount;
+      document.getElementById('player-name').textContent = acc.name;
+      document.getElementById('player-avatar').src = acc.avatarUrl;
+      
+      initChessboard();
+      updateBoard();
+      listenToGameMoves();
+    }
+    
+    function listenToGameMoves() {
+      if (activeGameUnsub) {
+        if (typeof activeGameUnsub === 'function') activeGameUnsub();
+        else if (pulseNet && onlineGameId) pulseNet.get('chess_games').get(onlineGameId).off();
+      }
+      
+      if (firebaseReady && db && firestoreApi) {
+        activeGameUnsub = firestoreApi.onSnapshot(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_games', onlineGameId), (docSnap) => {
+          const data = docSnap.data();
+          if (data && data.fen) {
+            chessGame.load(data.fen);
+            isMyTurn = chessGame.turn() === playerColor;
+            updateBoard();
+            if (data.status !== 'active') {
+               document.getElementById('game-over-msg').textContent = "Game ended.";
+               document.getElementById('game-over-msg').classList.remove('hidden');
+               chessGame = null;
+            }
+          }
+        });
+      } else if (pulseNet) {
+         pulseNet.get('chess_games').get(onlineGameId).on((data) => {
+           if (data && data.fen && chessGame) {
+             chessGame.load(data.fen);
+             isMyTurn = chessGame.turn() === playerColor;
+             updateBoard();
+             if (data.status !== 'active') {
+               document.getElementById('game-over-msg').textContent = "Game ended.";
+               document.getElementById('game-over-msg').classList.remove('hidden');
+               chessGame = null;
+             }
+           }
+         });
+      }
+    }
+    
+    function syncOnlineMove(fen) {
+      if (!onlineGameId) return;
+      if (firebaseReady && db && firestoreApi) {
+        firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_games', onlineGameId), { fen });
+      } else if (pulseNet) {
+        pulseNet.get('chess_games').get(onlineGameId).put({ fen });
+      }
+    }
+    
+    function endOnlineGame(status) {
+      if (!onlineGameId) return;
+      if (firebaseReady && db && firestoreApi) {
+        firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'chess_games', onlineGameId), { status });
+      } else if (pulseNet) {
+        pulseNet.get('chess_games').get(onlineGameId).put({ status });
+      }
+      if (typeof activeGameUnsub === 'function') activeGameUnsub();
+      activeGameUnsub = null;
+    }
+    
+    window.listenToChallenges = function() {
+       if (challengesUnsub) return;
+       const listEl = document.getElementById('challenges-list');
+       if (!listEl) return;
+       
+       let challenges = {};
+       
+       function renderChallenges() {
+         const acc = window.appState.currentAccount;
+         const chals = Object.values(challenges).filter(c => c.status === 'open' && (acc ? c.hostId !== acc.accountId : true));
+         if (chals.length === 0) {
+           listEl.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400">No open challenges right now. Create one!</p>`;
+           return;
+         }
+         listEl.innerHTML = chals.map(c => `
+           <div class="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm animate-post-in">
+             <div class="flex items-center gap-2.5">
+               <img src="${c.hostAvatar}" class="w-9 h-9 rounded-full bg-slate-200 object-cover ring-2 ring-pulse-500/20" />
+               <span class="font-bold text-sm text-slate-800 dark:text-slate-200">${escapeHtml(c.hostName)}</span>
+             </div>
+             <button onclick="acceptChallenge('${c.id}', '${c.hostId}', '${escapeHtml(c.hostName)}', '${c.hostAvatar}')" class="px-4 py-1.5 rounded-lg bg-pulse-600 hover:bg-pulse-700 text-white text-xs font-bold transition-all shadow-sm">Accept</button>
+           </div>
+         `).join('');
+       }
+       
+       if (firebaseReady && db && firestoreApi) {
+         challengesUnsub = firestoreApi.onSnapshot(firestoreApi.collection(db, 'artifacts', appId, 'public', 'data', 'chess_challenges'), (snap) => {
+            challenges = {};
+            snap.forEach(doc => { challenges[doc.id] = doc.data(); });
+            renderChallenges();
+         });
+       } else if (pulseNet) {
+         challengesUnsub = true;
+         pulseNet.get('chess_challenges').map().on((data, id) => {
+            if (data) {
+              challenges[id] = data;
+              renderChallenges();
+            }
+         });
+       }
+    }
+
     // ==================== ONLINE SYNC ENGINE (FIREBASE + P2P RELAY) ====================
     async function initOnlineSync() {
       // 1. Keyless P2P Sync via Gun.js (works on GitHub Pages without API keys)
@@ -1687,12 +2237,18 @@
               window.appState.posts = list;
               saveLocal();
               updateAuthUI();
-              renderFeed();
+              if (window.appState.activeTab !== 'chess') renderFeed();
             });
+            
+            if (window.appState.activeTab === 'chess') listenToChallenges();
           });
         } catch (err) {
           console.warn('Running in standalone P2P/local mode:', err);
         }
+      }
+      
+      if (typeof window.Gun !== 'undefined' && window.appState.activeTab === 'chess') {
+        listenToChallenges();
       }
     }
 
