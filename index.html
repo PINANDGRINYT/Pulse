@@ -239,6 +239,18 @@
     </div>
   </div>
 
+  <!-- Edit Post Modal -->
+  <div id="edit-post-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 animate-post-in">
+       <h3 class="text-lg font-extrabold tracking-tight mb-4"><i class="fa-solid fa-pen-to-square mr-1.5 text-pulse-500"></i> Edit Pulse</h3>
+       <textarea id="edit-post-input" rows="3" maxlength="280" class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-800 text-sm sm:text-base rounded-2xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-pulse-500 resize-none leading-relaxed"></textarea>
+       <div class="flex justify-end gap-3 mt-4">
+          <button onclick="closeEditModal()" class="px-4 py-2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 text-sm font-semibold transition-colors">Cancel</button>
+          <button onclick="submitEditPost()" class="px-5 py-2 bg-pulse-600 hover:bg-pulse-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-md">Save Changes</button>
+       </div>
+    </div>
+  </div>
+
   <!-- Main App Wrapper -->
   <div id="main-app-container" class="max-w-7xl mx-auto min-h-screen flex justify-center hidden">
 
@@ -398,6 +410,7 @@
               <span id="profile-owner-badge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm">
                 <i class="fa-solid fa-crown text-[10px]"></i> Owner
               </span>
+              <span id="profile-badges-container" class="flex items-center gap-1 ml-1"></span>
             </div>
             <p id="profile-banner-handle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">@user</p>
             <p id="profile-banner-email" class="text-xs text-slate-400 mt-0.5">user@example.com</p>
@@ -414,104 +427,13 @@
 
             <div class="flex items-center gap-4 mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
               <span><strong id="profile-post-count" class="text-slate-900 dark:text-white font-bold">0</strong> Pulses</span>
-              <span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online Account
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Explore Filter Header (Visible on Explore Tab) -->
-      <section id="explore-header-section" class="hidden p-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/40 space-y-3">
-        <div class="relative">
-          <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-          <input type="text" oninput="handleSearch(this.value)" placeholder="Search pulses, people, or #hashtags..." class="w-full pl-11 pr-4 py-2.5 text-sm rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-pulse-500 focus:outline-none" />
-        </div>
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          <button onclick="filterByTag('All')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-pulse-600 text-white shrink-0">All Topics</button>
-          <button onclick="filterByTag('#Design')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-200/70 dark:bg-slate-800 hover:bg-pulse-100 dark:hover:bg-pulse-950 shrink-0">#Design</button>
-          <button onclick="filterByTag('#Tech')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-200/70 dark:bg-slate-800 hover:bg-pulse-100 dark:hover:bg-pulse-950 shrink-0">#Tech</button>
-          <button onclick="filterByTag('#Gaming')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-200/70 dark:bg-slate-800 hover:bg-pulse-100 dark:hover:bg-pulse-950 shrink-0">#Gaming</button>
-          <button onclick="filterByTag('#Music')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-200/70 dark:bg-slate-800 hover:bg-pulse-100 dark:hover:bg-pulse-950 shrink-0">#Music</button>
-        </div>
-        <div id="active-filter-bar" class="hidden flex items-center justify-between px-3 py-2 rounded-xl bg-pulse-50 dark:bg-pulse-950/60 text-xs font-semibold text-pulse-700 dark:text-pulse-300">
-          <span>Filtering by: <strong id="active-filter-tag"></strong></span>
-          <button onclick="clearTagFilter()" class="underline hover:text-pulse-500">Clear</button>
-        </div>
-      </section>
-
-      <!-- Post Composer -->
-      <section id="composer-section" class="p-4 sm:px-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/30">
-        <div class="flex gap-3.5">
-          <img id="composer-user-avatar" src="https://placehold.co/100x100/6366f1/ffffff?text=U" alt="Your Avatar" class="w-11 h-11 rounded-full object-cover shrink-0 ring-2 ring-pulse-500/20 bg-white" />
-          <div class="flex-1 min-w-0">
-            <textarea id="post-input" rows="2" maxlength="280" oninput="updateCharCount()" placeholder="What's pulsing right now?" class="w-full bg-transparent text-sm sm:text-base placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none resize-none leading-relaxed"></textarea>
-
-            <!-- Selected Mood Tag -->
-            <div id="selected-mood-badge" class="hidden mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-pulse-50 dark:bg-pulse-950/70 text-pulse-600 dark:text-pulse-300 text-xs font-semibold">
-              <span id="selected-mood-text"></span>
-              <button type="button" onclick="clearMood()" class="hover:text-rose-500 ml-1"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <!-- Attached Photo Preview -->
-            <div id="composer-photo-preview" class="hidden relative mt-2 mb-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 max-h-64">
-              <img id="composer-photo-img" src="https://placehold.co/600x400/6366f1/ffffff?text=Preview" alt="Attachment" class="w-full h-56 object-cover" />
-              <button type="button" onclick="removeAttachedPhoto()" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-slate-900/75 text-white hover:bg-rose-600 flex items-center justify-center transition-colors">
-                <i class="fa-solid fa-xmark text-sm"></i>
-              </button>
-            </div>
-
-            <!-- Sample Photo Drawer -->
-            <div id="sample-photo-drawer" class="hidden mb-3 p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 grid grid-cols-3 gap-2">
-              <button type="button" onclick="attachSamplePhoto('https://placehold.co/800x500/4f46e5/ffffff?text=Neon+Workspace')" class="rounded-xl overflow-hidden h-16 border-2 border-transparent hover:border-pulse-500 transition-all">
-                <img src="https://placehold.co/400x250/4f46e5/ffffff?text=Workspace" alt="Sample 1" class="w-full h-full object-cover" />
-              </button>
-              <button type="button" onclick="attachSamplePhoto('https://placehold.co/800x500/7c3aed/ffffff?text=Midnight+Vibes')" class="rounded-xl overflow-hidden h-16 border-2 border-transparent hover:border-pulse-500 transition-all">
-                <img src="https://placehold.co/400x250/7c3aed/ffffff?text=Night+Sky" alt="Sample 2" class="w-full h-full object-cover" />
-              </button>
-              <button type="button" onclick="attachSamplePhoto('https://placehold.co/800x500/db2777/ffffff?text=Creative+Studio')" class="rounded-xl overflow-hidden h-16 border-2 border-transparent hover:border-pulse-500 transition-all">
-                <img src="https://placehold.co/400x250/db2777/ffffff?text=Studio" alt="Sample 3" class="w-full h-full object-cover" />
-              </button>
-            </div>
-
-            <!-- Mood / Topic Drawer -->
-            <div id="mood-drawer" class="hidden mb-3 p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 flex flex-wrap gap-1.5">
-              <button type="button" onclick="selectMood('🚀 Building')" class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 text-xs font-medium hover:text-pulse-600">🚀 Building</button>
-              <button type="button" onclick="selectMood('💡 Idea')" class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 text-xs font-medium hover:text-pulse-600">💡 Idea</button>
-              <button type="button" onclick="selectMood('🎮 Gaming')" class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 text-xs font-medium hover:text-pulse-600">🎮 Gaming</button>
-              <button type="button" onclick="selectMood('🎵 Vibing')" class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 text-xs font-medium hover:text-pulse-600">🎵 Vibing</button>
-              <button type="button" onclick="selectMood('✨ Update')" class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 text-xs font-medium hover:text-pulse-600">✨ Update</button>
-            </div>
-
-            <!-- Poll Drawer -->
-            <div id="poll-drawer" class="hidden mb-3 p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
-              <input id="poll-opt-1" type="text" placeholder="Option 1 (e.g. Yes!)" maxlength="40" class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-pulse-500 focus:outline-none" />
-              <input id="poll-opt-2" type="text" placeholder="Option 2 (e.g. No way)" maxlength="40" class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-pulse-500 focus:outline-none" />
-              <div class="flex justify-end">
-                <button type="button" onclick="toggleDrawer('poll-drawer')" class="text-[11px] text-rose-500 font-semibold hover:underline px-1">Cancel Poll</button>
-              </div>
-            </div>
-
-            <!-- Composer Bottom Bar -->
-            <div class="flex items-center justify-between pt-2.5 border-t border-slate-200/70 dark:border-slate-800/70">
-              <div class="flex items-center gap-1 text-pulse-600 dark:text-pulse-400">
-                <button type="button" onclick="toggleDrawer('sample-photo-drawer')" title="Attach Image" class="w-9 h-9 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 flex items-center justify-center transition-colors">
-                  <i class="fa-regular fa-image text-base"></i>
-                </button>
-                <button type="button" onclick="toggleDrawer('mood-drawer')" title="Add Mood Tag" class="w-9 h-9 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 flex items-center justify-center transition-colors">
-                  <i class="fa-regular fa-face-smile text-base"></i>
-                </button>
-                <button type="button" onclick="toggleDrawer('poll-drawer')" title="Create Poll" class="w-9 h-9 rounded-full hover:bg-pulse-50 dark:hover:bg-pulse-950/60 flex items-center justify-center transition-colors">
-                  <i class="fa-solid fa-chart-simple text-base"></i>
-                </button>
-              </div>
-
-              <div class="flex items-center gap-3">
-                <span id="char-counter" class="text-xs font-medium text-slate-400">0/280</span>
-                <button type="button" onclick="publishPost()" class="px-5 py-2 rounded-full bg-pulse-600 hover:bg-pulse-700 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-pulse-600/25 transition-all">
-                  Pulse
-                </button>
+              <div class="flex items-center gap-2 ml-2">
+                <span class="font-semibold text-slate-600 dark:text-slate-300">Status:</span>
+                <select id="profile-status-select" onchange="updateUserStatus(this.value)" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs rounded-lg px-2 py-1 focus:outline-none focus:border-pulse-500 font-semibold cursor-pointer">
+                  <option value="online">🟢 Online</option>
+                  <option value="away">🟡 Away</option>
+                  <option value="dnd">🔴 Do Not Disturb</option>
+                </select>
               </div>
             </div>
           </div>
@@ -665,6 +587,8 @@
   <script>
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'pulse-pinandgrinyt-live-v1';
     const OWNER_EMAIL = 'chhar33@icstudents.org';
+
+    window.activeEditPostId = null;
 
     let firebaseReady = false;
     let db = null;
@@ -950,7 +874,7 @@
       event.preventDefault();
       hideAuthError();
 
-      const name = document.getElementById('signup-name').value.trim();
+      const name = document.getElementById('signup-name').value.trim().replace(/\s+/g, ' ');
       const rawHandle = document.getElementById('signup-handle').value.trim().toLowerCase().replace(/^@+/, '');
       const email = document.getElementById('signup-email').value.trim().toLowerCase();
       const password = document.getElementById('signup-password').value;
@@ -958,6 +882,14 @@
 
       if (!name || !rawHandle || !email || password.length < 4) {
         showAuthError('Please fill out all required fields (password min 4 characters).');
+        return;
+      }
+
+      const existingName = window.appState.accounts.find(
+        (a) => (a.name || '').trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase()
+      );
+      if (existingName) {
+        showAuthError(`The display name "${name}" is already taken. Please choose a unique display name!`);
         return;
       }
 
@@ -975,6 +907,7 @@
         handle,
         email,
         role: email === OWNER_EMAIL ? 'owner' : 'member',
+        status: 'online',
         passwordHash: encodePassword(password),
         bio,
         avatarUrl: window.appState.signupAvatarUrl,
@@ -1123,6 +1056,12 @@
       if (sidebarOwnerBadge) sidebarOwnerBadge.classList.toggle('hidden', !ownerStatus);
       if (profileOwnerBadge) profileOwnerBadge.classList.toggle('hidden', !ownerStatus);
 
+      const badgesContainer = document.getElementById('profile-badges-container');
+      if (badgesContainer) badgesContainer.innerHTML = getUserBadgesHtml(acc.accountId);
+
+      const statusSelect = document.getElementById('profile-status-select');
+      if (statusSelect) statusSelect.value = acc.status || 'online';
+
       const userPostCount = (window.appState.posts || []).filter((p) => p.uid === acc.accountId).length;
       const postCountEl = document.getElementById('profile-post-count');
       if (postCountEl) postCountEl.textContent = userPostCount;
@@ -1131,9 +1070,12 @@
     function renderMembersList() {
       const container = document.getElementById('registered-members-list');
       const badge = document.getElementById('member-count-badge');
-      const accounts = window.appState.accounts || [];
+      let accounts = window.appState.accounts || [];
 
-      if (badge) badge.textContent = `${accounts.length} online`;
+      // Filter out 'dnd' from the sidebar count, but keep them in the array for iteration if needed.
+      const visibleAccounts = accounts.filter(a => a.status !== 'dnd');
+
+      if (badge) badge.textContent = `${visibleAccounts.length} online`;
       if (!container) return;
 
       if (accounts.length === 0) {
@@ -1148,8 +1090,13 @@
         const isBanned = checkBanStatus(acc);
         const banBtn = (isCurrentUserOwner && !isAccOwner) ? `<button onclick="openBanModal('${acc.accountId}', '${escapeHtml(acc.handle)}')" title="Manage Ban" class="text-slate-400 hover:text-rose-500 px-1.5 shrink-0 transition-colors"><i class="fa-solid fa-gavel text-sm"></i></button>` : '';
 
+        let statusColor = 'bg-emerald-500';
+        if (acc.status === 'away') statusColor = 'bg-amber-500';
+        else if (acc.status === 'dnd') statusColor = 'bg-rose-500';
+        if (isBanned) statusColor = 'bg-rose-800 dark:bg-rose-900'; // Override for banned
+
         return `
-        <div class="flex items-center gap-2.5 p-1.5 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors">
+        <div class="flex items-center gap-2.5 p-1.5 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors ${acc.status === 'dnd' && !isCurrentUserOwner ? 'hidden' : ''}">
           <img src="${acc.avatarUrl}" alt="${escapeHtml(acc.name)}" class="w-9 h-9 rounded-full object-cover bg-white ring-1 ${isAccOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-700'} shrink-0 ${isBanned ? 'opacity-50 grayscale' : ''}" />
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 flex-wrap">
@@ -1160,7 +1107,7 @@
             <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(acc.handle)}</p>
           </div>
           ${banBtn}
-          <span class="w-2 h-2 rounded-full ${isBanned ? 'bg-rose-500' : 'bg-emerald-500'} shrink-0"></span>
+          <span class="w-2 h-2 rounded-full ${statusColor} shrink-0"></span>
         </div>
       `;
       }).join('');
@@ -1221,6 +1168,25 @@
              bannedUntil: acc.bannedUntil || null
          });
        }
+    };
+
+    window.updateUserStatus = async function(newStatus) {
+      const acc = window.appState.currentAccount;
+      if (!acc) return;
+      acc.status = newStatus;
+      
+      const accIdx = window.appState.accounts.findIndex(a => a.accountId === acc.accountId);
+      if (accIdx !== -1) window.appState.accounts[accIdx].status = newStatus;
+      
+      saveLocal();
+      renderMembersList();
+      
+      if (firebaseReady && db && firestoreApi && acc.docId) {
+         firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'accounts', acc.docId), { status: newStatus });
+      } else if (pulseNet) {
+         pulseNet.get('accounts').get(acc.accountId).put({ status: newStatus });
+      }
+      showToast("Status updated");
     };
 
     window.switchTab = function(tab) {
@@ -1445,13 +1411,15 @@
         authorHandle: acc.handle,
         authorAvatar: acc.avatarUrl,
         createdAt: Date.now(),
+        editedAt: null,
         timestamp: 'Just now',
         mood: window.appState.selectedMood,
         content: text,
         image: window.appState.attachedPhoto,
         poll: pollData,
         likes: [],
-        comments: []
+        comments: [],
+        reports: []
       };
 
       window.appState.posts.unshift(newPostData);
@@ -1509,6 +1477,70 @@
        } else if (pulseNet) {
           pulseNet.get('posts').get(postId).put({ pollJson: JSON.stringify(post.poll) });
        }
+    };
+
+    window.openEditModal = function(postId) {
+       const post = window.appState.posts.find(p => p.id === postId);
+       if (!post) return;
+       window.activeEditPostId = postId;
+       document.getElementById('edit-post-input').value = post.content || '';
+       document.getElementById('edit-post-modal').classList.remove('hidden');
+       document.getElementById('edit-post-modal').classList.add('flex');
+    };
+
+    window.closeEditModal = function() {
+       window.activeEditPostId = null;
+       document.getElementById('edit-post-modal').classList.add('hidden');
+       document.getElementById('edit-post-modal').classList.remove('flex');
+    };
+
+    window.submitEditPost = async function() {
+       if (!window.activeEditPostId) return;
+       const post = window.appState.posts.find(p => p.id === window.activeEditPostId);
+       const acc = window.appState.currentAccount;
+       if (!post || !acc || post.uid !== acc.accountId) return closeEditModal();
+
+       // Verify it is within 5 minutes (300,000 ms)
+       if (Date.now() - post.createdAt > 300000) {
+           showToast("Edit time limit (5 mins) has expired.");
+           return closeEditModal();
+       }
+
+       const newContent = document.getElementById('edit-post-input').value.trim();
+       if (!newContent) return showToast("Post cannot be empty.");
+
+       post.content = newContent;
+       post.editedAt = Date.now();
+       
+       saveLocal();
+       renderFeed();
+       closeEditModal();
+
+       if (firebaseReady && db && firestoreApi) {
+          firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', post.id), { content: newContent, editedAt: post.editedAt });
+       } else if (pulseNet) {
+          pulseNet.get('posts').get(post.id).put({ content: newContent, editedAt: post.editedAt });
+       }
+       showToast("Pulse edited successfully!");
+    };
+
+    window.reportPost = async function(postId) {
+      const acc = window.appState.currentAccount;
+      if (!acc) return showToast("Sign in to report.");
+      const post = window.appState.posts.find(p => p.id === postId);
+      if (!post) return;
+
+      if (!post.reports) post.reports = [];
+      if (!post.reports.includes(acc.accountId)) {
+         post.reports.push(acc.accountId);
+         saveLocal();
+         if (firebaseReady && db && firestoreApi) {
+            firestoreApi.updateDoc(firestoreApi.doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { reports: post.reports });
+         } else if (pulseNet) {
+            pulseNet.get('posts').get(postId).put({ reportsJson: JSON.stringify(post.reports) });
+         }
+      }
+      showToast("Post reported to administrators.");
     };
 
     window.toggleLike = async function(postId) {
@@ -1710,6 +1742,15 @@
       return `${Math.floor(diffHr / 24)}d ago`;
     }
 
+    function getUserBadgesHtml(accountId) {
+       const userPosts = window.appState.posts.filter(p => p.uid === accountId);
+       let html = '';
+       if (userPosts.length >= 1) html += `<span title="First Pulse (Pioneer)" class="cursor-help text-sm drop-shadow-sm">🎯</span>`;
+       if (userPosts.length >= 5) html += `<span title="Active Publisher (5+ Posts)" class="cursor-help text-sm drop-shadow-sm ml-0.5">🔥</span>`;
+       if (userPosts.some(p => (p.likes || []).length >= 3)) html += `<span title="Community Favorite (3+ Likes)" class="cursor-help text-sm drop-shadow-sm ml-0.5">⭐</span>`;
+       return html;
+    }
+
     function renderFeed() {
       const container = document.getElementById('feed-container');
       const emptyState = document.getElementById('empty-state');
@@ -1778,11 +1819,17 @@
         const isFollowing = acc && (acc.following || []).includes(post.uid);
         const isCurrentUserOwner = isOwnerAccount(acc);
         const canDeletePost = isAuthor || isCurrentUserOwner;
+        const canEditPost = isAuthor && (Date.now() - post.createdAt < 300000); // 5 mins
         const postFromOwner = isPostByOwner(post);
         const displayTime = formatRelativeTime(post.createdAt);
+        const badgesHtml = getUserBadgesHtml(post.uid);
+        
+        const hasReports = (post.reports && post.reports.length > 0);
+        const showReportWarning = isCurrentUserOwner && hasReports;
 
         return `
-          <article class="p-4 sm:px-5 hover:bg-slate-100/50 dark:bg-slate-900/40 transition-colors animate-post-in">
+          <article class="p-4 sm:px-5 hover:bg-slate-100/50 dark:bg-slate-900/40 transition-colors animate-post-in ${showReportWarning ? 'border-l-4 border-rose-500 bg-rose-50/50 dark:bg-rose-950/20' : ''}">
+            ${showReportWarning ? `<div class="mb-2 text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5"><i class="fa-solid fa-flag"></i> Reported by ${post.reports.length} user(s)</div>` : ''}
             <div class="flex gap-3.5">
               <img src="${post.authorAvatar}" class="w-11 h-11 rounded-full object-cover shrink-0 ring-1 ${postFromOwner ? 'ring-amber-500' : 'ring-slate-200 dark:ring-slate-800'} bg-white" />
               <div class="flex-1 min-w-0">
@@ -1791,16 +1838,20 @@
                     <span class="font-bold text-sm sm:text-[15px] truncate">${escapeHtml(post.authorName)}</span>
                     <i class="fa-solid fa-circle-check text-pulse-500 text-xs"></i>
                     ${postFromOwner ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm"><i class="fa-solid fa-crown text-[9px]"></i> Owner</span>` : ''}
+                    ${badgesHtml}
                     <span class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(post.authorHandle)}</span>
                     ${!isAuthor && acc ? `<button onclick="toggleFollow('${post.uid}')" class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md transition-colors ${isFollowing ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-900/50' : 'bg-pulse-100 dark:bg-pulse-900/60 text-pulse-600 dark:text-pulse-400 hover:bg-pulse-200 dark:hover:bg-pulse-900'}">${isFollowing ? 'Following' : 'Follow'}</button>` : ''}
                     <span class="text-slate-400 text-xs ml-1">·</span>
                     <span class="text-xs text-slate-500">${displayTime}</span>
+                    ${post.editedAt ? `<span class="text-[10px] text-slate-400 italic ml-1">(edited)</span>` : ''}
                   </div>
 
                   <div class="flex items-center gap-2">
                     ${post.mood ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${post.mood}</span>` : ''}
                     ${isCurrentUserOwner && !isAuthor ? `<button onclick="openBanModal('${post.uid}', '${escapeHtml(post.authorHandle)}')" title="Ban User" class="text-slate-400 hover:text-rose-500 text-xs p-1 transition-colors"><i class="fa-solid fa-gavel"></i></button>` : ''}
+                    ${canEditPost ? `<button onclick="openEditModal('${post.id}')" title="Edit Pulse (Within 5 mins)" class="text-slate-400 hover:text-pulse-500 text-xs p-1"><i class="fa-solid fa-pen"></i></button>` : ''}
                     ${canDeletePost ? `<button onclick="deletePost('${post.id}')" title="${isCurrentUserOwner && !isAuthor ? 'Owner: Delete Post' : 'Delete Pulse'}" class="text-slate-400 hover:text-rose-500 text-xs p-1"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                    ${!isAuthor && acc && !isCurrentUserOwner ? `<button onclick="reportPost('${post.id}')" title="Report Pulse" class="text-slate-300 hover:text-rose-500 text-xs p-1 transition-colors"><i class="fa-solid fa-flag"></i></button>` : ''}
                   </div>
                 </div>
 
@@ -2541,6 +2592,7 @@
               handle: data.handle,
               email: data.email,
               role: isOwnerAccount(data) ? 'owner' : (data.role || 'member'),
+              status: data.status || 'online',
               passwordHash: data.passwordHash,
               bio: data.bio || 'New member on Pulse.',
               avatarUrl: data.avatarUrl,
@@ -2579,9 +2631,11 @@
             let likes = [];
             let comments = [];
             let poll = null;
+            let reports = [];
             try { likes = data.likesJson ? JSON.parse(data.likesJson) : []; } catch (e) {}
             try { comments = data.commentsJson ? JSON.parse(data.commentsJson) : []; } catch (e) {}
             try { if(data.pollJson) poll = JSON.parse(data.pollJson); } catch (e) {}
+            try { reports = data.reportsJson ? JSON.parse(data.reportsJson) : []; } catch (e) {}
 
             const cleanPost = {
               id: data.id || id,
@@ -2591,12 +2645,14 @@
               authorHandle: data.authorHandle || '@member',
               authorAvatar: data.authorAvatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=Pulse',
               createdAt: data.createdAt || Date.now(),
+              editedAt: data.editedAt || null,
               mood: data.mood || '',
               content: data.content || '',
               image: data.image || '',
               poll,
               likes,
-              comments
+              comments,
+              reports
             };
 
             const existingIdx = window.appState.posts.findIndex((p) => p.id === cleanPost.id);
