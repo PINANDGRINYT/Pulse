@@ -1573,7 +1573,7 @@
     window.viewUserProfile = function(uid) {
       if (!uid) return;
       window.appState.viewedUserId = uid;
-      switchTab('profile');
+      switchTab('profile', true);
     };
 
     window.openDmWithViewedUser = function() {
@@ -1666,8 +1666,8 @@
     };
 
     // ==================== NAVIGATION & TABS ====================
-    window.switchTab = function(tab) {
-      if (tab === 'profile' && arguments.callee.caller && arguments.callee.caller.name !== 'viewUserProfile') {
+    window.switchTab = function(tab, keepViewedUser = false) {
+      if (tab === 'profile' && !keepViewedUser) {
         window.appState.viewedUserId = null;
       }
       window.appState.activeTab = tab;
@@ -2008,7 +2008,7 @@
       }
     };
 
-    // ==================== POST INTERACTIONS ====================
+    // ==================== POST INTERACTIONS & OWNER CONTROLS ====================
     window.toggleLike = function(postId) {
       const acc = window.appState.currentAccount;
       const post = window.appState.posts.find((p) => p.id === postId);
@@ -2074,6 +2074,15 @@
       syncPostToCloud(post);
       renderFeed();
       document.getElementById(`comments-box-${postId}`)?.classList.remove('hidden');
+
+      if (window.appState.friendlyBotsEnabled && !isFriendlyBotId(acc.accountId)) {
+        const botAuthor = FRIENDLY_BOTS.find((b) => b.accountId === post.uid);
+        const priorBotComment = [...(post.comments || [])].reverse().find((c) => isFriendlyBotId(c.uid));
+        const targetBot = botAuthor || (priorBotComment && FRIENDLY_BOTS.find((b) => b.accountId === priorBotComment.uid));
+        if (targetBot) {
+          scheduleFriendlyBotCommentReply(post, text, acc.name, targetBot);
+        }
+      }
     };
 
     window.deleteComment = function(postId, commentId) {
@@ -2128,9 +2137,11 @@
       const post = window.appState.posts.find((p) => p.id === postId);
       if (!acc || !post) return;
       if (post.uid !== acc.accountId && !isOwnerAccount(acc)) return;
+
+      post.deleted = true;
       window.appState.posts = window.appState.posts.filter((p) => p.id !== postId);
       saveLocal();
-      if (pulseNet) pulseNet.get('posts').get(postId).put({ id: postId, deleted: true });
+      syncPostToCloud(post);
       updateAuthUI();
       renderFeed();
       showToast('Pulse deleted.');
@@ -2140,17 +2151,16 @@
       const acc = window.appState.currentAccount;
       const post = window.appState.posts.find((p) => p.id === postId);
       if (!acc || !post) return;
-      post.reports = post.reports || [];
+      post.reports = Array.isArray(post.reports) ? post.reports : [];
       if (!post.reports.includes(acc.accountId)) {
         post.reports.push(acc.accountId);
         saveLocal();
         syncPostToCloud(post);
         renderFeed();
       }
-      showToast('Pulse reported to the Owner.');
+      showToast('Pulse reported to the Owner for review.');
     };
 
-    // Edit Post (within 5 mins)
     let editingPostId = null;
     window.openEditModal = function(postId) {
       const post = window.appState.posts.find((p) => p.id === postId);
@@ -2170,10 +2180,11 @@
     };
 
     window.saveEditedPost = function() {
+      if (!editingPostId) return;
       const post = window.appState.posts.find((p) => p.id === editingPostId);
-      if (!post) return;
-      const text = (document.getElementById('edit-post-textarea').value || '').trim();
-      post.content = text;
+      const newText = (document.getElementById('edit-post-textarea')?.value || '').trim();
+      if (!post || !newText) return showToast('Pulse content cannot be empty.');
+      post.content = newText;
       post.editedAt = Date.now();
       saveLocal();
       syncPostToCloud(post);
@@ -2182,11 +2193,10 @@
       showToast('Pulse updated!');
     };
 
-    // Follow System
     window.toggleFollow = function(targetUid) {
       const acc = window.appState.currentAccount;
       if (!acc || !targetUid || targetUid === acc.accountId) return;
-      acc.following = acc.following || [];
+      acc.following = Array.isArray(acc.following) ? acc.following : [];
       const idx = acc.following.indexOf(targetUid);
       if (idx === -1) {
         acc.following.push(targetUid);
@@ -2202,64 +2212,61 @@
       renderFeed();
     };
 
-    // ==================== OWNER BAN SYSTEM ====================
-    let banTargetUid = null;
-    window.openBanModal = function(uid, handle) {
+    // Owner Ban Controls
+    let banningTargetUid = null;
+    window.openBanModal = function(targetUid, targetHandle) {
       if (!isOwnerAccount(window.appState.currentAccount)) return;
-      banTargetUid = uid;
-      document.getElementById('ban-target-label').textContent = handle || uid;
+      banningTargetUid = targetUid;
+      document.getElementById('ban-target-label').textContent = targetHandle || targetUid;
       const m = document.getElementById('ban-modal');
       m.classList.remove('hidden');
       m.classList.add('flex');
     };
 
     window.closeBanModal = function() {
-      banTargetUid = null;
+      banningTargetUid = null;
       const m = document.getElementById('ban-modal');
       m.classList.add('hidden');
       m.classList.remove('flex');
     };
 
     window.confirmBanUser = function() {
-      if (!isOwnerAccount(window.appState.currentAccount) || !banTargetUid) return;
-      const dur = document.getElementById('ban-duration-select').value;
-      const targetAcc = (window.appState.accounts || []).find((a) => a.accountId === banTargetUid);
-      if (!targetAcc) {
-        closeBanModal();
-        return showToast('Account record not found locally.');
+      if (!isOwnerAccount(window.appState.currentAccount) || !banningTargetUid) return;
+      const dur = document.getElementById('ban-duration-select')?.value || '3600000';
+      const targetAcc = (window.appState.accounts || []).find((a) => a.accountId === banningTargetUid);
+      if (targetAcc) {
+        targetAcc.bannedUntil = dur === 'permanent' ? 'permanent' : String(Date.now() + Number(dur));
+        saveLocal();
+        syncAccountToCloud(targetAcc);
+        showToast(`Banned ${targetAcc.handle}`);
       }
-      targetAcc.bannedUntil = dur === 'permanent' ? 'permanent' : String(Date.now() + Number(dur));
-      saveLocal();
-      syncAccountToCloud(targetAcc);
       closeBanModal();
-      showToast(`Banned ${targetAcc.handle}!`);
     };
 
-    // ==================== OWNER GLOBAL ANNOUNCEMENTS ====================
+    // Owner Global Announcement Banner
     function renderGlobalAnnouncement() {
       const bar = document.getElementById('global-announcement-bar');
-      const prompt = document.getElementById('owner-announcement-prompt');
       const textEl = document.getElementById('global-announcement-text');
-      const ownerActions = document.getElementById('owner-announcement-actions');
-      const acc = window.appState.currentAccount;
-      const isOwner = isOwnerAccount(acc);
+      const actionsEl = document.getElementById('owner-announcement-actions');
+      const promptEl = document.getElementById('owner-announcement-prompt');
+      const isOwner = isOwnerAccount(window.appState.currentAccount);
       const ann = window.appState.announcement;
-      const onHome = window.appState.activeTab === 'home';
 
       if (ann && ann.text) {
-        bar?.classList.remove('hidden');
-        prompt?.classList.add('hidden');
+        if (bar) bar.classList.remove('hidden');
         if (textEl) textEl.textContent = ann.text;
-        ownerActions?.classList.toggle('hidden', !isOwner);
+        if (actionsEl) actionsEl.classList.toggle('hidden', !isOwner);
+        if (promptEl) promptEl.classList.add('hidden');
       } else {
-        bar?.classList.add('hidden');
-        prompt?.classList.toggle('hidden', !(isOwner && onHome));
+        if (bar) bar.classList.add('hidden');
+        if (promptEl) promptEl.classList.toggle('hidden', !isOwner || window.appState.activeTab !== 'home');
       }
     }
 
     window.openAnnouncementModal = function() {
       if (!isOwnerAccount(window.appState.currentAccount)) return;
-      document.getElementById('announcement-input').value = (window.appState.announcement && window.appState.announcement.text) || '';
+      const input = document.getElementById('announcement-input');
+      if (input) input.value = window.appState.announcement?.text || '';
       const m = document.getElementById('announcement-modal');
       m.classList.remove('hidden');
       m.classList.add('flex');
@@ -2272,82 +2279,261 @@
     };
 
     window.saveGlobalAnnouncement = function() {
-      const acc = window.appState.currentAccount;
-      if (!isOwnerAccount(acc)) return;
+      if (!isOwnerAccount(window.appState.currentAccount)) return;
       const text = (document.getElementById('announcement-input')?.value || '').trim();
-      if (!text) return showToast('Enter an announcement message first.');
-      const payload = { text, author: acc.name, updatedAt: Date.now() };
+      if (!text) return showToast('Enter an announcement message.');
+      const payload = { text, updatedAt: Date.now() };
       window.appState.announcement = payload;
       saveLocal();
+      if (pulseNet) pulseNet.get('settings').get('announcement').put(payload);
       renderGlobalAnnouncement();
       closeAnnouncementModal();
       showToast('Global announcement published!');
-      if (pulseNet) pulseNet.get('settings').get('announcement').put(payload);
     };
 
     window.clearGlobalAnnouncement = function() {
       if (!isOwnerAccount(window.appState.currentAccount)) return;
       window.appState.announcement = null;
       saveLocal();
+      if (pulseNet) pulseNet.get('settings').get('announcement').put({ text: '' });
       renderGlobalAnnouncement();
       showToast('Announcement cleared.');
-      if (pulseNet) pulseNet.get('settings').get('announcement').put({ text: '', updatedAt: Date.now() });
     };
 
-    // ==================== FRIENDLY BOTS ENGINE ====================
+    // ==================== FRIENDLY BOTS (HUMAN-LIKE CONVERSATION ENGINE) ====================
     let friendlyBotInterval = null;
-
-    function updateFriendlyBotsUI() {
-      const enabled = Boolean(window.appState.friendlyBotsEnabled);
-      ['sidebar-bots-toggle-btn', 'profile-bots-toggle-btn'].forEach((id) => {
-        const btn = document.getElementById(id);
-        if (!btn) return;
-        btn.textContent = enabled ? 'ON' : 'OFF';
-        btn.className = enabled
-          ? 'px-3.5 py-1 rounded-full bg-emerald-500 text-white text-[11px] font-extrabold shadow-sm transition-colors'
-          : 'px-3.5 py-1 rounded-full bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-extrabold transition-colors';
-      });
-      renderMembersList();
-    }
-
-    function setFriendlyBotsState(enabled, fromRemote = false) {
-      window.appState.friendlyBotsEnabled = Boolean(enabled);
-      saveLocal();
-      updateFriendlyBotsUI();
-      if (window.appState.friendlyBotsEnabled) startFriendlyBotsEngine();
-      else if (friendlyBotInterval) {
-        clearInterval(friendlyBotInterval);
-        friendlyBotInterval = null;
-      }
-      if (!fromRemote && pulseNet) {
-        pulseNet.get('settings').get('friendlyBotsEnabled').put({ enabled: window.appState.friendlyBotsEnabled, updatedAt: Date.now() });
-      }
-    }
 
     window.toggleFriendlyBots = function() {
       if (!canControlFriendlyBots(window.appState.currentAccount)) return;
-      const next = !window.appState.friendlyBotsEnabled;
-      setFriendlyBotsState(next, false);
-      showToast(next ? 'Friendly Bots turned ON! 🤖' : 'Friendly Bots turned OFF.');
+      setFriendlyBotsState(!window.appState.friendlyBotsEnabled, false);
     };
 
-    function buildFriendlyBotReply(bot, post) {
-      const templates = [
-        `Love this pulse, ${post.authorName}! Keep the good energy rolling ✨`,
-        `Awesome update ${post.authorName}! What are you working on next? 🚀`,
-        `Totally agree with this! Sending positive vibes from ${bot.name} 🤖💙`,
-        `So cool! Anyone else wanna jump into the Arcade after reading this? 🎮`
-      ];
-      return templates[Math.floor(Math.random() * templates.length)];
+    function setFriendlyBotsState(enabled, fromCloud = false) {
+      window.appState.friendlyBotsEnabled = Boolean(enabled);
+      saveLocal();
+      updateFriendlyBotsUI();
+      renderMembersList();
+
+      if (window.appState.friendlyBotsEnabled) {
+        startFriendlyBotsEngine();
+        if (!fromCloud) showToast('Friendly Bots turned ON 🤖✨');
+      } else {
+        if (friendlyBotInterval) {
+          clearInterval(friendlyBotInterval);
+          friendlyBotInterval = null;
+        }
+        if (!fromCloud) showToast('Friendly Bots turned OFF');
+      }
+
+      if (!fromCloud && pulseNet) {
+        pulseNet.get('settings').get('friendlyBotsEnabled').put({ enabled: window.appState.friendlyBotsEnabled });
+      }
+    }
+
+    function updateFriendlyBotsUI() {
+      const on = window.appState.friendlyBotsEnabled;
+      ['sidebar-bots-toggle-btn', 'profile-bots-toggle-btn'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.textContent = on ? 'ON' : 'OFF';
+        btn.className = on
+          ? 'px-3.5 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-extrabold shadow-sm transition-colors'
+          : 'px-3.5 py-1.5 rounded-xl bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold transition-colors';
+      });
+    }
+
+    function buildLocalHumanReply(bot, rawText, authorName) {
+      const text = (rawText || '').trim();
+      const lower = text.toLowerCase();
+      const firstName = (authorName || 'friend').split(' ')[0];
+      const botFirst = (bot.name || 'Nova').split(' ')[0];
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+      // 1. Topic-specific natural human reactions
+      if (/\b(chess|checkmate|elo|pawn|queen|knight|rook|bishop)\b/.test(lower)) {
+        const byBot = {
+          bot_pixel: [
+            `honestly chess is elite, nothing beats spotting a sneaky knight fork. have you tried beating the 2000 elo bot in the arcade yet?`,
+            `chess is so good once you get into tactics! i still blunder my queen way too often though lol. what opening do you usually play?`
+          ],
+          bot_nova: [
+            `i really like chess! it's weirdly relaxing until you realize you left a rook hanging 😅 do you play a lot?`,
+            `chess is awesome—it's crazy how one tiny pawn move can flip the whole board. down to play a match sometime?`
+          ],
+          bot_byte: [
+            `chess is basically pure pattern recognition and logic, which makes it super addictive. what's your favorite piece to play with?`,
+            `honestly chess is one of the best strategy games ever made. have you tried the arcade bot on 1400+ elo yet?`
+          ],
+          bot_sunny: [
+            `chess is super fun!! i'm still learning the openings tbh, mostly just trying not to fall for scholar's mate 😅`,
+            `i love playing casual chess! way more intense than it looks once the midgame gets messy lol`
+          ]
+        };
+        return pick(byBot[bot.accountId] || byBot.bot_pixel);
+      }
+
+      if (/\b(connect\s*4|connect4)\b/.test(lower)) {
+        return pick([
+          `connect 4 is all about controlling that middle column early 👀 down to play a round?`,
+          `honestly connect 4 gets intense super fast once someone sets up a double trap 🔴🟡`
+        ]);
+      }
+
+      if (/\b(wordle)\b/.test(lower)) {
+        return pick([
+          `wordle is my daily warm-up! i always start with SLATE or CRANE, what's your starter word?`,
+          `nothing hurts more than getting 4 green letters on guess 3 and still missing it on guess 6 😂`
+        ]);
+      }
+
+      if (/\b(snake)\b/.test(lower)) {
+        return pick([
+          `retro snake is pure nostalgia, once you hit 15+ points my hands start shaking lol`,
+          `snake is lowkey harder than chess once you get super long 🐍 what's your high score?`
+        ]);
+      }
+
+      if (/\b(arcade|game|games|play)\b/.test(lower)) {
+        return pick([
+          `i'm always down for a game! chess or connect 4? 🎮`,
+          `the arcade tab has been keeping me distracted all day tbh, what have you been playing?`
+        ]);
+      }
+
+      if (/\b(code|coding|program|javascript|html|python|bug|website|app)\b/.test(lower)) {
+        return pick([
+          `coding is 10% writing cool stuff and 90% figuring out why one missing bracket broke everything 😂 what are you working on?`,
+          `honestly building projects from scratch is the best feeling once everything finally clicks 💻`
+        ]);
+      }
+
+      if (/\b(doodle|draw|drawing|art|sketch)\b/.test(lower)) {
+        return pick([
+          `the doodle pad is so fun to mess around with! i always end up drawing random landscapes or stick figures 🎨`,
+          `love seeing doodles on the feed! what kind of stuff do you like drawing?`
+        ]);
+      }
+
+      if (/\b(school|homework|class|test|exam|study|teacher)\b/.test(lower)) {
+        return pick([
+          `ugh school can be such a grind, hang in there!! what class are you dealing with right now?`,
+          `taking a quick break on pulse between assignments is elite strategy tbh 📚`
+        ]);
+      }
+
+      if (/\b(music|song|songs|listen|playlist)\b/.test(lower)) {
+        return pick([
+          `ooh what kind of music have you been listening to lately? i need new playlist recs 🎧`,
+          `good music literally fixes any mood, what's been on repeat for you?`
+        ]);
+      }
+
+      if (/\b(food|hungry|eat|pizza|snack|lunch|dinner)\b/.test(lower)) {
+        return pick([
+          `now you're making me hungry lol, what's your go-to snack?`,
+          `honestly pizza or tacos never miss, what are you craving?`
+        ]);
+      }
+
+      if (/\b(bored|boring)\b/.test(lower)) {
+        return pick([
+          `if you're bored you should definitely try beating the chess bot or dropping a doodle on the feed!`,
+          `same tbh 😅 wanna play a quick round of connect 4 in the arcade?`
+        ]);
+      }
+
+      // 2. Conversational questions & greetings
+      if (/\b(how are you|how's it going|hows it going|what's up|whats up|sup|wyd)\b/.test(lower)) {
+        return pick([
+          `doing pretty good! just hanging out on pulse and checking the feed. how's your day going ${firstName}?`,
+          `not much, just chilling! what have you been up to today?`
+        ]);
+      }
+
+      if (/\b(who are you|what are you)\b/.test(lower)) {
+        return `i'm ${botFirst}! just hanging out on pulse chatting with people and playing arcade games 😄`;
+      }
+
+      const opinionMatch = text.match(/(?:what do you think (?:of|about)|thoughts on|opinion on)\s+(.+?)[\?\!\.]*$/i);
+      if (opinionMatch && opinionMatch[1]) {
+        const topic = opinionMatch[1].trim();
+        return pick([
+          `honestly ${topic} is pretty solid! definitely a vibe. are you a big fan of ${topic}?`,
+          `i actually really like ${topic} tbh, underrated for sure. what made you bring it up?`
+        ]);
+      }
+
+      if (/^(hi|hey|hello|yo|hiya|good morning|good evening)\b/i.test(lower)) {
+        return pick([
+          `hey ${firstName}! how's it going today?`,
+          `yo ${firstName}! good to see you on here 👋`,
+          `hey!! what's new with you?`
+        ]);
+      }
+
+      if (text.includes('?')) {
+        return pick([
+          `hmm that's a good question! honestly i'd say it depends on the vibe, what do you think?`,
+          `tbh i haven't thought about that in a minute—what's your take ${firstName}?`
+        ]);
+      }
+
+      // 3. Natural casual responses to general statements
+      return pick([
+        `haha fair enough! what else have you been up to today?`,
+        `honestly that's such a mood 😂`,
+        `wait really? tell me more about that!`,
+        `no way, that's actually pretty cool 👀`
+      ]);
+    }
+
+    async function buildFriendlyBotReply(bot, text, authorName, history = []) {
+      const personas = {
+        bot_nova: 'You are Nova, a chill, curious friend on a social app called Pulse. Text casually like a real teenager/college student (natural lowercase or light punctuation, 1-2 short sentences, zero robotic assistant phrasing, never say "As an AI").',
+        bot_pixel: 'You are Pixel, a competitive-yet-friendly gamer friend on Pulse who loves chess, Connect 4, Wordle, and arcade games. Text like a real gamer friend (1-2 short sentences, natural tone like "honestly", "lowkey", "tbh").',
+        bot_byte: 'You are Byte, a laid-back coder and tech nerd on Pulse who loves building projects and solving puzzles. Text naturally like a friend (1-2 short sentences, casual and relatable).',
+        bot_sunny: 'You are Sunny, an upbeat, warm friend on Pulse who loves music, doodles, and hanging out. Text like a real friend (1-2 short sentences, warm and casual, never sound like a greeting card).'
+      };
+
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3200);
+        const contextLines = history.slice(-4).map((m) => `${m.sender}: ${m.text}`).join('\n');
+        const prompt = contextLines
+          ? `Recent chat:\n${contextLines}\n\n${authorName} just said: "${text}"\nReply naturally as ${bot.name}:`
+          : `${authorName} posted/said: "${text}"\nReply naturally like a real friend on social media:`;
+
+        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            systemInstruction: { parts: [{ text: personas[bot.accountId] || personas.bot_nova }] }
+          })
+        });
+        clearTimeout(timeoutId);
+
+        if (response.ok) {
+          const data = await response.json();
+          const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (aiText) return aiText;
+        }
+      } catch (e) {
+        // Fallback smoothly to local human-like conversational engine when offline or on static hosting
+      }
+
+      return buildLocalHumanReply(bot, text, authorName);
     }
 
     function scheduleFriendlyBotReaction(post) {
       if (!window.appState.friendlyBotsEnabled || !post || isFriendlyBotId(post.uid)) return;
       const bot = FRIENDLY_BOTS[Math.floor(Math.random() * FRIENDLY_BOTS.length)];
-      setTimeout(() => {
+      setTimeout(async () => {
         if (!window.appState.friendlyBotsEnabled) return;
         const target = window.appState.posts.find((p) => p.id === post.id);
         if (!target) return;
+        const replyText = await buildFriendlyBotReply(bot, target.content || target.mood || 'new post', target.authorName);
         target.likes = Array.isArray(target.likes) ? target.likes : [];
         if (!target.likes.includes(bot.accountId)) target.likes.push(bot.accountId);
         target.comments = Array.isArray(target.comments) ? target.comments : [];
@@ -2357,23 +2543,53 @@
           authorName: bot.name,
           authorHandle: bot.handle,
           authorAvatar: bot.avatarUrl,
-          text: buildFriendlyBotReply(bot, target),
+          text: replyText,
+          createdAt: Date.now()
+        });
+        const wasOpen = !document.getElementById(`comments-box-${target.id}`)?.classList.contains('hidden');
+        saveLocal();
+        syncPostToCloud(target);
+        renderFeed();
+        if (wasOpen) document.getElementById(`comments-box-${target.id}`)?.classList.remove('hidden');
+      }, 1800);
+    }
+
+    function scheduleFriendlyBotCommentReply(post, userCommentText, userName, bot) {
+      setTimeout(async () => {
+        if (!window.appState.friendlyBotsEnabled) return;
+        const target = window.appState.posts.find((p) => p.id === post.id);
+        if (!target) return;
+        const history = [
+          { sender: target.authorName, text: target.content || '' },
+          ...(target.comments || []).slice(-3).map((c) => ({ sender: c.authorName, text: c.text }))
+        ];
+        const replyText = await buildFriendlyBotReply(bot, userCommentText, userName, history);
+        target.comments = Array.isArray(target.comments) ? target.comments : [];
+        target.comments.push({
+          id: 'cmt_bot_' + Date.now(),
+          uid: bot.accountId,
+          authorName: bot.name,
+          authorHandle: bot.handle,
+          authorAvatar: bot.avatarUrl,
+          text: replyText,
           createdAt: Date.now()
         });
         saveLocal();
         syncPostToCloud(target);
         renderFeed();
-      }, 2200);
+        document.getElementById(`comments-box-${target.id}`)?.classList.remove('hidden');
+      }, 1600);
     }
 
     window.triggerBotPostNow = function() {
       if (!canControlFriendlyBots(window.appState.currentAccount)) return;
       const bot = FRIENDLY_BOTS[Math.floor(Math.random() * FRIENDLY_BOTS.length)];
       const ideas = [
-        { content: 'Quick check-in! What is everyone building or playing on Pulse today? #Coding #Gaming', mood: '✨ Vibing' },
-        { content: 'Who can beat the 2000 Elo Chess bot in the Arcade? Drop your best score! ♟️🔥 #Gaming', mood: '🎮 Gaming' },
-        { content: 'Try sketching something fun in the Doodle Pad today and share it with the feed! 🎨 #Art', mood: '🎨 Creating' },
-        { content: 'Don’t forget to hydrate and take breaks while coding! 💻☀️ #Coding', mood: '💻 Coding' }
+        { content: 'honestly i still haven’t beaten the 2000 elo chess bot without blundering my queen at least once 💀 anyone actually beat it yet? #Gaming', mood: '🎮 Gaming' },
+        { content: 'what’s everyone’s go-to song when you’re trying to focus or chill? need some new tracks #Music', mood: '✨ Vibing' },
+        { content: 'just messed around with the doodle pad for 10 minutes instead of doing what i was supposed to do 🎨 #Art', mood: '🎨 Creating' },
+        { content: 'hot take: connect 4 is way more intense than people give it credit for 🔴🟡 #Gaming', mood: '🔥 Hyped' },
+        { content: 'anyone else start wordle with the exact same word every single time or is that just me? #Gaming', mood: '💻 Coding' }
       ];
       const pick = ideas[Math.floor(Math.random() * ideas.length)];
       const post = {
@@ -2553,19 +2769,24 @@
 
       if (isFriendlyBotId(partnerId)) {
         const bot = FRIENDLY_BOTS.find((b) => b.accountId === partnerId) || FRIENDLY_BOTS[0];
-        setTimeout(() => {
+        setTimeout(async () => {
+          const recentThread = (window.appState.messages || [])
+            .filter((m) => (m.fromId === acc.accountId && m.toId === bot.accountId) || (m.fromId === bot.accountId && m.toId === acc.accountId))
+            .slice(-5)
+            .map((m) => ({ sender: m.fromName, text: m.text }));
+          const replyText = await buildFriendlyBotReply(bot, text, acc.name, recentThread);
           const replyObj = {
             id: 'dm_bot_' + Date.now(),
             fromId: bot.accountId,
             fromName: bot.name,
             toId: acc.accountId,
-            text: buildFriendlyBotReply(bot, { authorName: acc.name, content: text }),
+            text: replyText,
             createdAt: Date.now()
           };
           window.appState.messages.push(replyObj);
           saveLocal();
           if (window.appState.activeTab === 'messages') renderMessagesView();
-        }, 700);
+        }, 650);
       } else if (pulseNet) {
         pulseNet.get('messages').get(msgObj.id).put(msgObj);
       }
